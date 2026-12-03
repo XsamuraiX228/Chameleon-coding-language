@@ -11,7 +11,7 @@ pub struct SpannedToken<'a> {
 }
 
 impl<'a> SpannedToken<'a> {
-    pub fn create_token(
+    pub(super) fn create_token(
         token: Token<'a>,
         current_line: usize,
         current_col: usize,
@@ -25,11 +25,11 @@ impl<'a> SpannedToken<'a> {
 }
 
 pub struct LexerV2<'a> {
-    pub raw_code: &'a str,
-    pub config: SyntaxDict,
-    pub current_line: usize,
-    pub current_col: usize,
-    pub chars: std::iter::Peekable<std::str::CharIndices<'a>>,
+    pub(super) raw_code: &'a str,
+    pub(super) config: SyntaxDict,
+    pub(super) current_line: usize,
+    pub(super) current_col: usize,
+    pub(super) chars: std::iter::Peekable<std::str::CharIndices<'a>>,
 }
 
 impl<'a> LexerV2<'a> {

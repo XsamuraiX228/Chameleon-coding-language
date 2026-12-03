@@ -12,3 +12,5 @@ fn F(n: int) -> int {
 let result = F(21)
 
 print(result)
+
+let k = 123привет

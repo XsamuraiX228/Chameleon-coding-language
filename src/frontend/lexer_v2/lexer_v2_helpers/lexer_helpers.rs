@@ -7,7 +7,7 @@ use crate::frontend::token::{CmpOp, FuncOp, OpType, Token};
 type LexerResultType<'a> = Result<SpannedToken<'a>, ErrorHandler>;
 
 impl<'a> LexerV2<'a> {
-    pub fn newline_token(&mut self) -> LexerResultType<'a> {
+    pub(in crate::frontend::lexer_v2) fn newline_token(&mut self) -> LexerResultType<'a> {
         // save the position of the start line and column
         let start_line = self.current_line;
         let start_col = self.current_col;
@@ -48,7 +48,7 @@ impl<'a> LexerV2<'a> {
         ))
     }
 
-    pub fn number_token(&mut self) -> LexerResultType<'a> {
+    pub(in crate::frontend::lexer_v2) fn number_token(&mut self) -> LexerResultType<'a> {
         // save the position of the start line and column
         let (start_line, start_col) = (self.current_line, self.current_col);
 
@@ -72,7 +72,7 @@ impl<'a> LexerV2<'a> {
 
         // check if number has non-digit character
         if let Some((_, ch)) = self.peek() {
-            if ch.is_ascii_alphabetic() || ch == '_' {
+            if ch.is_alphabetic() || ch == '_' {
                 return Err(lexical_error(
                     ch.to_string(),
                     "digit (0-9)".to_string(),
@@ -108,7 +108,7 @@ impl<'a> LexerV2<'a> {
         return Ok(SpannedToken::create_token(token, start_line, start_col));
     }
 
-    pub fn string_token(&mut self) -> LexerResultType<'a> {
+    pub(in crate::frontend::lexer_v2) fn string_token(&mut self) -> LexerResultType<'a> {
         // save the position of the start line and column
         let (start_line, start_col) = (self.current_line, self.current_col);
         self.next(); // consume start bracket
@@ -157,7 +157,7 @@ impl<'a> LexerV2<'a> {
         }
     }
 
-    pub fn keyword_token(&mut self) -> LexerResultType<'a> {
+    pub(in crate::frontend::lexer_v2) fn keyword_token(&mut self) -> LexerResultType<'a> {
         // save the position of the start line and column
         let (start_line, start_col) = (self.current_line, self.current_col);
 
@@ -186,7 +186,7 @@ impl<'a> LexerV2<'a> {
         return Ok(SpannedToken::create_token(token, start_line, start_col));
     }
 
-    pub fn comparative_tokens(&mut self) -> LexerResultType<'a> {
+    pub(in crate::frontend::lexer_v2) fn comparative_tokens(&mut self) -> LexerResultType<'a> {
         // save the position of the start line and column
         let (start_line, start_col) = (self.current_line, self.current_col);
 
@@ -213,7 +213,7 @@ impl<'a> LexerV2<'a> {
         Ok(SpannedToken::create_token(token, start_line, start_col))
     }
 
-    pub fn math_tokens(&mut self) -> LexerResultType<'a> {
+    pub(in crate::frontend::lexer_v2) fn math_tokens(&mut self) -> LexerResultType<'a> {
         // save the position of the start line and column
         let (start_line, start_col) = (self.current_line, self.current_col);
 
@@ -249,7 +249,7 @@ impl<'a> LexerV2<'a> {
         Ok(SpannedToken::create_token(token, start_line, start_col))
     }
 
-    pub fn comment_tokens(&mut self) -> LexerResultType<'a> {
+    pub(in crate::frontend::lexer_v2) fn comment_tokens(&mut self) -> LexerResultType<'a> {
         // save the position of the start line and column
         let (start_line, start_col) = (self.current_line, self.current_col);
 
@@ -267,7 +267,7 @@ impl<'a> LexerV2<'a> {
         ))
     }
 
-    pub fn symbol_tokens(&mut self) -> LexerResultType<'a> {
+    pub(in crate::frontend::lexer_v2) fn symbol_tokens(&mut self) -> LexerResultType<'a> {
         let (start_line, start_col) = (self.current_line, self.current_col);
         let (_, ch) = self
             .next()
