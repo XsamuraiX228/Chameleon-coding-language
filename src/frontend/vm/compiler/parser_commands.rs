@@ -31,7 +31,12 @@ impl<'a> Bparser<'a> {
             DataType::Int => self.to_u8_with_args(Opcode::IInput as u8, var_id),
             DataType::Float => self.to_u8_with_args(Opcode::FInput as u8, var_id),
             DataType::String => self.to_u8_with_args(Opcode::SInput as u8, var_id),
-            _ => return Err(easy_error("Bool expressions can't be an argument for Input".to_string(), self.current_line))
+            _ => {
+                return Err(easy_error(
+                    "Bool expressions can't be an argument for Input".to_string(),
+                    self.current_line,
+                ));
+            }
         }
         Ok(())
     }

@@ -1,9 +1,10 @@
+use crate::diagnostic::diagnostic::ErrorHandler;
+use crate::dialect::SyntaxDict;
+use crate::frontend::lexer_v2::lexer_v2::LexerV2;
 use crate::frontend::token::Literal;
 use crate::frontend::token::Token;
-use crate::frontend::lexer_v2::lexer_v2::LexerV2;
-use crate::dialect::SyntaxDict;
 
-pub fn get_dialect<'a>(input: &'a str) -> (SyntaxDict, &'a str, usize) {
+pub fn get_dialect<'a>(input: &'a str) -> Result<(SyntaxDict, &'a str, usize), ErrorHandler> {
     // split the first line from the rest, without panicking on empty input
     let (first_line, rest) = input.split_once('\n').unwrap_or((input, ""));
 
@@ -16,17 +17,15 @@ pub fn get_dialect<'a>(input: &'a str) -> (SyntaxDict, &'a str, usize) {
         .and_then(|s| s.strip_suffix('"'));
 
     match dialect_name {
-        // directive found: use that dialect, skip its line, start counting at line 2
-        Some(name) => (SyntaxDict::get_dict(name), rest, 2),
-        // no directive: default dialect, keep all the code, start at line 1
-        None => (SyntaxDict::get_dict("English"), input, 1),
+        Some(dictionary) => Ok((SyntaxDict::get_dict(dictionary)?, rest, 2)),
+        None => Ok((SyntaxDict::default_english(), input, 1)),
     }
 }
 
 impl<'a> LexerV2<'a> {
     // Pick the symbol
     pub fn peek(&mut self) -> Option<(usize, char)> {
-       self.chars.peek().copied()
+        self.chars.peek().copied()
     }
 
     // Consume the symbol and increment the column and line
@@ -45,7 +44,7 @@ impl<'a> LexerV2<'a> {
                     self.current_col = 1;
                 }
             }
-            _ => self.current_col += 1
+            _ => self.current_col += 1,
         }
         Some((byte, ch))
     }
@@ -55,7 +54,7 @@ impl<'a> LexerV2<'a> {
             self.next();
         }
     }
-    
+
     /// Consumes consecutive ASCII digits (0-9) and stops at the first
     /// non-digit character or at the end of input.
     pub fn consume_number(&mut self) {
@@ -99,7 +98,7 @@ impl<'a> LexerV2<'a> {
     pub fn consume_char(&mut self, expected: char) -> bool {
         if matches!(self.peek(), Some((_, c)) if c == expected) {
             self.next();
-            return true
+            return true;
         } else {
             return false;
         }
@@ -107,7 +106,11 @@ impl<'a> LexerV2<'a> {
 
     /// Classify the character if it has multipile variants
     /// Returns token if matched one of variants and default if not
-    pub fn classify_char(&mut self, options: &[(char, Token<'a>)], default: Token<'a>) -> Token<'a> {
+    pub fn classify_char(
+        &mut self,
+        options: &[(char, Token<'a>)],
+        default: Token<'a>,
+    ) -> Token<'a> {
         for (c, token) in options {
             if self.consume_char(*c) {
                 return token.clone();
@@ -125,4 +128,3 @@ impl<'a> LexerV2<'a> {
         }
     }
 }
-

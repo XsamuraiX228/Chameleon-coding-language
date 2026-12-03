@@ -35,4 +35,3 @@ pub enum Constants {
     Bool(bool),
     Text(String),
 }
-

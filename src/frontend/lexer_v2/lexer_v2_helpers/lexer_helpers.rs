@@ -1,8 +1,8 @@
 use crate::diagnostic::diagnostic::ErrorHandler;
-use crate::frontend::token::Literal;
-use crate::frontend::token::{CmpOp, OpType, Token, FuncOp};
 use crate::diagnostic::diagnostic::lexical_error;
 use crate::frontend::lexer_v2::lexer_v2::{LexerV2, SpannedToken};
+use crate::frontend::token::Literal;
+use crate::frontend::token::{CmpOp, FuncOp, OpType, Token};
 
 type LexerResultType<'a> = Result<SpannedToken<'a>, ErrorHandler>;
 
@@ -19,20 +19,33 @@ impl<'a> LexerV2<'a> {
                 if matches!(self.peek(), Some((_, '\n'))) {
                     self.next();
                 }
-            },
+            }
             // If the symbol is \n we simply consume it and return Newline Token
             Some((_, '\n')) => {
                 self.next();
-            },
+            }
             // If the symbol is a random character, throw an Error
             Some((_, ch)) => {
-                return Err(lexical_error(ch.to_string(), "newline".to_string(), self.current_line, self.current_col));
-            },
+                return Err(lexical_error(
+                    ch.to_string(),
+                    "newline".to_string(),
+                    self.current_line,
+                    self.current_col,
+                ));
+            }
             None => {
-                return Ok(SpannedToken { token: Token::EOF, current_line: start_line, current_col: start_col });
+                return Ok(SpannedToken {
+                    token: Token::EOF,
+                    current_line: start_line,
+                    current_col: start_col,
+                });
             }
         }
-        Ok(SpannedToken::create_token(Token::Newline, start_line, start_col))
+        Ok(SpannedToken::create_token(
+            Token::Newline,
+            start_line,
+            start_col,
+        ))
     }
 
     pub fn number_token(&mut self) -> LexerResultType<'a> {
@@ -58,25 +71,41 @@ impl<'a> LexerV2<'a> {
         let text_number = &self.raw_code[start..end];
 
         // check if number has non-digit character
-        if let Some((_, ch)) = self.peek()  {
+        if let Some((_, ch)) = self.peek() {
             if ch.is_ascii_alphabetic() || ch == '_' {
-                return Err(lexical_error(ch.to_string(), "digit (0-9)".to_string(), self.current_line, self.current_col));
+                return Err(lexical_error(
+                    ch.to_string(),
+                    "digit (0-9)".to_string(),
+                    self.current_line,
+                    self.current_col,
+                ));
             }
         }
 
         // parse the text to number and check for overflow
-        let token = match is_float {
-            true => {
-                let number = text_number.parse::<f64>().unwrap();
-                Token::Literal(Literal::Float(number))
-            },
-            false => {
-                let number = text_number.parse::<i64>().unwrap();
-                Token::Literal(Literal::Int(number))
-            }
+        let token = if is_float {
+            let number = text_number.parse::<f64>().map_err(|_| {
+                lexical_error(
+                    text_number.to_string(),
+                    "valid f64".to_string(),
+                    start_line,
+                    start_col,
+                )
+            })?;
+            Token::Literal(Literal::Float(number))
+        } else {
+            let number = text_number.parse::<i64>().map_err(|_| {
+                lexical_error(
+                    text_number.to_string(),
+                    "valid i64 (overflow)".to_string(),
+                    start_line,
+                    start_col,
+                )
+            })?;
+            Token::Literal(Literal::Int(number))
         };
 
-        return Ok(SpannedToken::create_token(token, start_line, start_col))
+        return Ok(SpannedToken::create_token(token, start_line, start_col));
     }
 
     pub fn string_token(&mut self) -> LexerResultType<'a> {
@@ -85,19 +114,43 @@ impl<'a> LexerV2<'a> {
         self.next(); // consume start bracket
 
         // get the start position of a string
-        let (start_quote, _) = self.peek().unwrap();
+        let Some((start_quote, _)) = self.peek() else {
+            return Err(lexical_error(
+                "EOF".to_string(),
+                "closing '\"'".to_string(),
+                self.current_line,
+                self.current_col,
+            ));
+        };
 
         loop {
             match self.peek() {
                 Some((end, '"')) => {
                     self.next();
                     let string = &self.raw_code[start_quote..end];
-                    return Ok(SpannedToken::create_token(Token::Literal(Literal::Text(string)), start_line, start_col));
-                },
+                    return Ok(SpannedToken::create_token(
+                        Token::Literal(Literal::Text(string)),
+                        start_line,
+                        start_col,
+                    ));
+                }
                 Some((_, '\r' | '\n')) => {
-                    return Err(lexical_error("newline".to_string(), "letter".to_string(), self.current_line, self.current_col));
-                },
-                _ => {
+                    return Err(lexical_error(
+                        "newline".to_string(),
+                        "letter".to_string(),
+                        self.current_line,
+                        self.current_col,
+                    ));
+                }
+                None => {
+                    return Err(lexical_error(
+                        "EOF".to_string(),
+                        "closing '\"'".to_string(),
+                        self.current_line,
+                        self.current_col,
+                    ));
+                }
+                Some(_) => {
                     self.next();
                 }
             }
@@ -138,19 +191,21 @@ impl<'a> LexerV2<'a> {
         let (start_line, start_col) = (self.current_line, self.current_col);
 
         // get the first token to check what kind of comparative token it is
-        let (_, first) = self.next().expect("Expected comparative token, got EOF at function comparative_tokens");
+        let (_, first) = self
+            .next()
+            .expect("Expected comparative token, got EOF at function comparative_tokens");
 
         // check if there is an = after our first token, so we change the whole token's name
         let has_eq = self.consume_char('=');
 
         let token = match (first, has_eq) {
             ('=', false) => Token::CmpOp(CmpOp::Equal),
-            ('=', true)  => Token::CmpOp(CmpOp::DoubleEqual),
+            ('=', true) => Token::CmpOp(CmpOp::DoubleEqual),
             ('<', false) => Token::CmpOp(CmpOp::Less),
-            ('<', true)  => Token::CmpOp(CmpOp::LessEqual),
+            ('<', true) => Token::CmpOp(CmpOp::LessEqual),
             ('>', false) => Token::CmpOp(CmpOp::Greater),
-            ('>', true)  => Token::CmpOp(CmpOp::GreaterEqual),
-            ('!', true)  => Token::CmpOp(CmpOp::NonEqual),
+            ('>', true) => Token::CmpOp(CmpOp::GreaterEqual),
+            ('!', true) => Token::CmpOp(CmpOp::NonEqual),
             ('!', false) => Token::OpType(OpType::Factorial),
             _ => unreachable!(),
         };
@@ -163,7 +218,9 @@ impl<'a> LexerV2<'a> {
         let (start_line, start_col) = (self.current_line, self.current_col);
 
         // get the first token to check what kind of math token it is
-        let (_, first) = self.next().expect("Expected math token, got EOF at function math_tokens");
+        let (_, first) = self
+            .next()
+            .expect("Expected math token, got EOF at function math_tokens");
 
         // math the first token to check if it has other tokens or it's single
         // if token may has other tokens in pair, we use "classify_char" to check what token our first token have in pair
@@ -172,14 +229,20 @@ impl<'a> LexerV2<'a> {
             '%' => Token::OpType(OpType::Mod),
             '^' => Token::OpType(OpType::Power),
             '+' => self.classify_char(
-                    &[('+', Token::OpType(OpType::Increment)), 
-                               ('=', Token::OpType(OpType::IncEqual))], 
-                    Token::OpType(OpType::Plus)),
+                &[
+                    ('+', Token::OpType(OpType::Increment)),
+                    ('=', Token::OpType(OpType::IncEqual)),
+                ],
+                Token::OpType(OpType::Plus),
+            ),
             '-' => self.classify_char(
-                    &[('-', Token::OpType(OpType::Decrement)),
-                               ('>', Token::UserFunc(FuncOp::Arrow)),
-                               ('=', Token::OpType(OpType::DecEqual))], 
-                    Token::OpType(OpType::Minus)),
+                &[
+                    ('-', Token::OpType(OpType::Decrement)),
+                    ('>', Token::UserFunc(FuncOp::Arrow)),
+                    ('=', Token::OpType(OpType::DecEqual)),
+                ],
+                Token::OpType(OpType::Minus),
+            ),
             _ => unreachable!(),
         };
 
@@ -197,13 +260,19 @@ impl<'a> LexerV2<'a> {
             return self.newline_token();
         }
 
-        Ok(SpannedToken::create_token(Token::OpType(OpType::Divide), start_line, start_col))
+        Ok(SpannedToken::create_token(
+            Token::OpType(OpType::Divide),
+            start_line,
+            start_col,
+        ))
     }
 
     pub fn symbol_tokens(&mut self) -> LexerResultType<'a> {
         let (start_line, start_col) = (self.current_line, self.current_col);
-        let (_, ch) = self.next().expect("Expected symbol, got EOF at function symbol_tokens");
-    
+        let (_, ch) = self
+            .next()
+            .expect("Expected symbol, got EOF at function symbol_tokens");
+
         let token = match ch {
             '(' => Token::OpType(OpType::LParen),
             ')' => Token::OpType(OpType::RParen),
@@ -214,8 +283,7 @@ impl<'a> LexerV2<'a> {
             ',' => Token::Comma,
             _ => unreachable!(),
         };
-    
+
         Ok(SpannedToken::create_token(token, start_line, start_col))
     }
-
 }

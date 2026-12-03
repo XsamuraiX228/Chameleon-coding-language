@@ -87,15 +87,16 @@ impl<'a> Bparser<'a> {
 
     pub(super) fn get_type(&mut self) -> Result<DataType, ErrorHandler> {
         match self.next_token() {
-            Some(Token::VarType(tp)) => {
-                match tp {
-                    VarType::Int => Ok(DataType::Int),
-                    VarType::Float => Ok(DataType::Float),
-                    VarType::Bool => Ok(DataType::Bool),
-                    VarType::String => Ok(DataType::String)
-                }
+            Some(Token::VarType(tp)) => match tp {
+                VarType::Int => Ok(DataType::Int),
+                VarType::Float => Ok(DataType::Float),
+                VarType::Bool => Ok(DataType::Bool),
+                VarType::String => Ok(DataType::String),
             },
-            _ => Err(easy_error("Expected VarType token".to_string(), self.current_line)),
+            _ => Err(easy_error(
+                "Expected VarType token".to_string(),
+                self.current_line,
+            )),
         }
     }
 

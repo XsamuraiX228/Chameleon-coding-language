@@ -92,9 +92,9 @@ impl<'a> Bparser<'a> {
 
                     let mut arg_count = 0;
                     while !matches!(self.peek_token(), Some(Token::OpType(OpType::RParen))) {
-                        self.expr_bp(0)?;  
+                        self.expr_bp(0)?;
                         arg_count += 1;
-                        
+
                         if matches!(self.peek_token(), Some(Token::Comma)) {
                             self.next_token(); // Skip ,
                         }
@@ -113,8 +113,7 @@ impl<'a> Bparser<'a> {
                     let return_type = func.return_type;
                     self.to_u8_with_args(Opcode::Call as u8, func_id as u16);
                     return Ok(return_type);
-                }
-                else {
+                } else {
                     let var_idx = self.find_variable(name)?;
                     self.to_u8_with_args(Opcode::LoadVar as u8, var_idx);
                     let data_type = self.get_var_type(var_idx);
@@ -173,9 +172,7 @@ impl<'a> Bparser<'a> {
                     ));
                 }
             },
-            Some(Token::FuncWord(fw)) => {
-                self.parse_func(fw)?
-            }
+            Some(Token::FuncWord(fw)) => self.parse_func(fw)?,
             Some(Token::Unexpected(bad)) => {
                 return Err(easy_error(
                     format!("Invalid token in expression: {}", bad),

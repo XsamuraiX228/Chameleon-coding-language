@@ -36,7 +36,9 @@ impl<'a> VirtualMachine<'a> {
 
                     // Here we check if we can use TCO
                     // We lookahead to check if the pattern 41 00 00 42 is exist
-                    if current_frame.pc <= current_frame.bytecode.len() && current_frame.bytecode[current_frame.pc] == 0x42 {
+                    if current_frame.pc <= current_frame.bytecode.len()
+                        && current_frame.bytecode[current_frame.pc] == 0x42
+                    {
                         if let Some(func_data) = self.user_functions.get(func_id) {
                             // Instead of creating new local vector
                             // We simple reload old values to new one
@@ -60,7 +62,7 @@ impl<'a> VirtualMachine<'a> {
 
                         let new_frame = CallFrame {
                             bytecode: func_data.function_bc.clone(),
-                            locals, 
+                            locals,
                             pc: 0,
                         };
 

@@ -61,13 +61,13 @@ pub enum OpType {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CmpOp {
-    Equal, // =
-    DoubleEqual, // ==
-    NonEqual, // !=
-    LessEqual, // <=
+    Equal,        // =
+    DoubleEqual,  // ==
+    NonEqual,     // !=
+    LessEqual,    // <=
     GreaterEqual, // >=
-    Less, // <
-    Greater, // >
+    Less,         // <
+    Greater,      // >
 }
 
 impl OpType {
@@ -82,7 +82,7 @@ impl OpType {
             _ => {
                 println!("Error, Int Math");
                 unreachable!()
-            },
+            }
         }
     }
     pub fn to_opcode_float(&self) -> Opcode {
@@ -96,7 +96,7 @@ impl OpType {
             _ => {
                 println!("Error, Float Math");
                 unreachable!()
-            },
+            }
         }
     }
 }
@@ -113,7 +113,7 @@ impl CmpOp {
             _ => {
                 println!("Error, Int Compare");
                 unreachable!()
-            },
+            }
         }
     }
     pub fn to_opcode_float(&self) -> Opcode {
@@ -127,14 +127,14 @@ impl CmpOp {
             _ => {
                 println!("Error, Int Compare");
                 unreachable!()
-            },
+            }
         }
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Literal<'a> {
     Ident(&'a str), // simple string
-    Number(i64),  // i64 number
+    Number(i64),    // i64 number
     Text(&'a str),
     Int(i64),
     Float(f64),
@@ -150,7 +150,7 @@ pub enum VarType {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum Token<'a> {   
+pub enum Token<'a> {
     KeyWord(KeyWordType),
     FuncWord(FuncKeyWord),
     UserFunc(FuncOp),
@@ -158,7 +158,7 @@ pub enum Token<'a> {
     CmpOp(CmpOp),
     Literal(Literal<'a>),
     VarType(VarType),
-    Mark(&'a str), // e.g :loop 
+    Mark(&'a str), // e.g :loop
     Semicolon,
     Comma,
     Newline, // \n
@@ -275,12 +275,11 @@ impl fmt::Display for VarType {
             VarType::Int => "INT",
             VarType::Float => "FLOAT",
             VarType::Bool => "BOOL",
-            VarType::String => "STRING"
+            VarType::String => "STRING",
         };
         write!(f, "{}", s)
     }
 }
-
 
 impl<'a> fmt::Display for Token<'a> {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -297,7 +296,7 @@ impl<'a> fmt::Display for Token<'a> {
             Token::Semicolon => write!(f, "Semicolon"),
             Token::Comma => write!(f, "Comma"),
             Token::EOF => write!(f, "EOF"),
-            Token::Unexpected(ch) => write!(f, "Token(:{})", ch)
+            Token::Unexpected(ch) => write!(f, "Token(:{})", ch),
         }
     }
 }

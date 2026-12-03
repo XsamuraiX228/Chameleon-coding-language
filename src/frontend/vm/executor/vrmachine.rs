@@ -1,5 +1,5 @@
-use std::collections::HashMap;
 use crate::frontend::vm::compiler::user_functions::UserFunction;
+use std::collections::HashMap;
 
 use super::loader::deserialize;
 
@@ -18,7 +18,7 @@ pub struct VmState {
 }
 
 pub struct VirtualMachine<'a> {
-    pub(super) user_functions: Vec<UserFunction<'a>>, 
+    pub(super) user_functions: Vec<UserFunction<'a>>,
     pub state: VmState,
     pub(super) frames: Vec<CallFrame>,
 }
@@ -31,7 +31,6 @@ impl fmt::Display for CallFrame {
         writeln!(f, "    locals: {:?}", self.locals)?;
         writeln!(f, "    bytecode_len: {}", self.bytecode.len())?;
         write!(f, "}}")
-        
     }
 }
 
@@ -57,7 +56,7 @@ impl<'a> VirtualMachine<'a> {
         let main_frame = CallFrame {
             bytecode,
             locals: vec![0; var_count],
-            pc: 0
+            pc: 0,
         };
 
         let new_vmstate = VmState {
@@ -107,7 +106,7 @@ impl<'a> VirtualMachine<'a> {
                     let func_id = frame.bytecode[frame.pc + 1];
                     self.execute_buildin(func_id)?;
                 }
-                
+
                 0x41..=0x42 => {
                     self.execute_flow(opcode)?;
                     // println!("Frames: {}", self.frames.len());
@@ -115,8 +114,6 @@ impl<'a> VirtualMachine<'a> {
                     //     println!("{:}", frame)
                     // }
                 }
-
-                
 
                 _ => {
                     return Err(format!(

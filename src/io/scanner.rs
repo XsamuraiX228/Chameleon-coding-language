@@ -5,12 +5,12 @@ pub fn scan(dir: &str) -> Result<Vec<PathBuf>, std::io::Error> {
     let entries = fs::read_dir(dir)?;
 
     let results = entries
-        .filter_map(|entry| entry.ok()) 
-        .map(|e| e.path())              
+        .filter_map(|entry| entry.ok())
+        .map(|e| e.path())
         .filter(|path| {
             path.is_file() && path.extension().and_then(|ext| ext.to_str()) == Some("bsa")
         })
-        .collect(); 
+        .collect();
 
     Ok(results)
 }

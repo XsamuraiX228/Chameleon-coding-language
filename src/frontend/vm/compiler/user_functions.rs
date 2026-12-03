@@ -89,13 +89,11 @@ impl<'a> Bparser<'a> {
         }
         self.next_token(); // Skip {
 
-        
         let old_return_type = self.return_type;
         let old_has_return = self.has_return;
 
-
         self.return_type = return_type;
-        self.has_return = false; 
+        self.has_return = false;
 
         while !matches!(self.peek_token(), Some(Token::UserFunc(FuncOp::CloseCurly))) {
             self.byteparse_block()?;
@@ -103,7 +101,6 @@ impl<'a> Bparser<'a> {
 
         self.next_token(); // Skip }
 
-        
         if !self.has_return {
             return Err(easy_error(
                 format!("Function '{}' is missing a RETURN statement", f_name),
@@ -114,11 +111,10 @@ impl<'a> Bparser<'a> {
         let function_bc = std::mem::take(&mut self.bytecode);
         let local_vars = std::mem::take(&mut self.variables);
 
-
-        let current_func_return_type = self.return_type; 
+        let current_func_return_type = self.return_type;
         self.return_type = old_return_type;
         self.has_return = old_has_return;
-        
+
         let user_func = UserFunction {
             name: f_name.to_string(),
             function_bc,

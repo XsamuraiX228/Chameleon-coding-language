@@ -1,6 +1,9 @@
-use crate::frontend::token::{FuncKeyWord, KeyWordType,VarType};
+use crate::diagnostic::diagnostic::lexical_error;
+use crate::{
+    diagnostic::diagnostic::ErrorHandler,
+    frontend::token::{FuncKeyWord, KeyWordType, VarType},
+};
 use std::collections::HashMap;
-
 pub enum Dict {
     Russian,
     English,
@@ -12,18 +15,18 @@ pub struct SyntaxDict {
     pub keywords: HashMap<String, KeyWordType>,
     pub func_keywords: HashMap<String, FuncKeyWord>,
     pub type_keywords: HashMap<String, VarType>,
-    pub bool_keywords: HashMap<String, bool>
+    pub bool_keywords: HashMap<String, bool>,
 }
 
 #[allow(dead_code)]
 impl SyntaxDict {
-    fn default_english() -> Self {
+    pub fn default_english() -> Self {
         let mut keywords = HashMap::new();
         let mut func_keywords = HashMap::new();
         let mut type_keywords = HashMap::new();
         let mut bool_keywords = HashMap::new();
 
-        // Types 
+        // Types
         type_keywords.insert("int".to_string(), VarType::Int);
         type_keywords.insert("float".to_string(), VarType::Float);
         type_keywords.insert("bool".to_string(), VarType::Bool);
@@ -128,7 +131,7 @@ impl SyntaxDict {
         // TRUE and FALSE
         bool_keywords.insert("правда".to_string(), true);
         bool_keywords.insert("ложь".to_string(), false);
-    
+
         Self {
             keywords,
             func_keywords,
@@ -137,60 +140,71 @@ impl SyntaxDict {
         }
     }
     // // ==================== JAPANESE (日本語) ====================
-    // fn japanese_style() -> Self {
-    //     let mut keywords = HashMap::new();
-    //     let mut func_keywords = HashMap::new();
-    //     let mut type_keywords = HashMap::new();
+    fn japanese_style() -> Self {
+        let mut keywords = HashMap::new();
+        let mut func_keywords = HashMap::new();
+        let mut type_keywords = HashMap::new();
+        let mut bool_keywords = HashMap::new();
 
-    //     // Types
-    //     type_keywords.insert("INT".to_string(), VarType::Int);
-    //     type_keywords.insert("FLOAT".to_string(), VarType::Float);
-    //     type_keywords.insert("BOOL".to_string(), VarType::Bool);
-    //     type_keywords.insert("STRING".to_string(), VarType::String);
+        // Types
+        type_keywords.insert("INT".to_string(), VarType::Int);
+        type_keywords.insert("FLOAT".to_string(), VarType::Float);
+        type_keywords.insert("BOOL".to_string(), VarType::Bool);
+        type_keywords.insert("STRING".to_string(), VarType::String);
 
-    //     // Variables & Operations
-    //     keywords.insert("代入".to_string(), KeyWordType::Let); 
-    //     keywords.insert("表示".to_string(), KeyWordType::Print); 
-    //     keywords.insert("入力".to_string(), KeyWordType::Input); 
+        // Variables & Operations
+        keywords.insert("代入".to_string(), KeyWordType::Let);
+        keywords.insert("表示".to_string(), KeyWordType::Print);
+        keywords.insert("入力".to_string(), KeyWordType::Input);
 
-    //     // Conditionals
-    //     keywords.insert("もし".to_string(), KeyWordType::If); 
-    //     keywords.insert("ならば".to_string(), KeyWordType::Then); 
-    //     keywords.insert("違う".to_string(), KeyWordType::Else); 
+        // Conditionals
+        keywords.insert("もし".to_string(), KeyWordType::If);
+        keywords.insert("ならば".to_string(), KeyWordType::Then);
+        keywords.insert("違う".to_string(), KeyWordType::Else);
 
-    //     // Loops
-    //     keywords.insert("間".to_string(), KeyWordType::While); 
-    //     keywords.insert("繰り返す".to_string(), KeyWordType::Wend); 
-    //     keywords.insert("為".to_string(), KeyWordType::For); 
-    //     keywords.insert("まで".to_string(), KeyWordType::To); 
-    //     keywords.insert("歩数".to_string(), KeyWordType::Step); 
-    //     keywords.insert("次".to_string(), KeyWordType::Next); 
+        // Loops
+        keywords.insert("間".to_string(), KeyWordType::While);
+        keywords.insert("繰り返す".to_string(), KeyWordType::Wend);
+        keywords.insert("為".to_string(), KeyWordType::For);
+        keywords.insert("まで".to_string(), KeyWordType::To);
+        keywords.insert("歩数".to_string(), KeyWordType::Step);
+        keywords.insert("次".to_string(), KeyWordType::Next);
 
-    //     // Jumps & Utilities
-    //     keywords.insert("行け".to_string(), KeyWordType::Goto); 
-    //     keywords.insert("終了".to_string(), KeyWordType::End);
-    //     // shuuryou - end/quit
-    //     // Math Functions
-    //     func_keywords.insert("SIN".to_string(), FuncKeyWord::Sin);
-    //     func_keywords.insert("COS".to_string(), FuncKeyWord::Cos);
-    //     func_keywords.insert("ABS".to_string(), FuncKeyWord::Abs);
-    //     func_keywords.insert("SQRT".to_string(), FuncKeyWord::Sqrt);
-    //     func_keywords.insert("RANDOM".to_string(), FuncKeyWord::Random);
-    //     func_keywords.insert("MIN".to_string(), FuncKeyWord::Min);
-    //     func_keywords.insert("MAX".to_string(), FuncKeyWord::Max);
+        // Jumps & Utilities
+        keywords.insert("終了".to_string(), KeyWordType::End);
+        // shuuryou - end/quit
+        // Math Functions
+        func_keywords.insert("SIN".to_string(), FuncKeyWord::Sin);
+        func_keywords.insert("COS".to_string(), FuncKeyWord::Cos);
+        func_keywords.insert("ABS".to_string(), FuncKeyWord::Abs);
+        func_keywords.insert("SQRT".to_string(), FuncKeyWord::Sqrt);
+        func_keywords.insert("RANDOM".to_string(), FuncKeyWord::Random);
+        func_keywords.insert("MIN".to_string(), FuncKeyWord::Min);
+        func_keywords.insert("MAX".to_string(), FuncKeyWord::Max);
 
-    //     Self {
-    //         keywords,
-    //         func_keywords,
-    //         type_keywords,
-    //     }
-    // }
+        // TRUE and FALSE
+        bool_keywords.insert("true".to_string(), true);
+        bool_keywords.insert("false".to_string(), false);
 
-    pub fn get_dict(name_of_dict: &str) -> SyntaxDict {
+        Self {
+            keywords,
+            func_keywords,
+            type_keywords,
+            bool_keywords,
+        }
+    }
+
+    pub fn get_dict(name_of_dict: &str) -> Result<SyntaxDict, ErrorHandler> {
         match name_of_dict {
-            "Russian" => Self::russian_style(),
-            // "JAPANESE" => Self::japanese_style(),
-            _ => Self::default_english(),
+            "Russian" => Ok(Self::russian_style()),
+            "Japanese" => Ok(Self::japanese_style()),
+            "English" => Ok(Self::default_english()),
+            unknown => Err(lexical_error(
+                unknown.to_string(),
+                "known dialect (English, Russian, Japanese)".to_string(),
+                1,
+                1,
+            )),
         }
     }
 

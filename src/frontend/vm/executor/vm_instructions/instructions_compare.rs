@@ -1,6 +1,6 @@
 use crate::frontend::vm::executor::vrmachine::VirtualMachine;
 
-impl<'a> VirtualMachine<'a>{
+impl<'a> VirtualMachine<'a> {
     #[inline(always)]
     pub fn execute_compare(&mut self, opcode: u8) -> Result<(), String> {
         let frame = self
