@@ -1,12 +1,10 @@
-use crate::diagnostic::diagnostic::ErrorHandler;
-use crate::diagnostic::diagnostic::lexical_error;
-use crate::frontend::lexer_v2::lexer_v2::{LexerV2, SpannedToken};
+use crate::diagnostic::error_diangostic::{ErrorHandler, ErrorKind};
+use crate::frontend::lexer_v2::lexer_v2::{Lexer, SpannedToken};
 use crate::frontend::token::Literal;
 use crate::frontend::token::{CmpOp, FuncOp, OpType, Token};
-
 type LexerResultType<'a> = Result<SpannedToken<'a>, ErrorHandler>;
 
-impl<'a> LexerV2<'a> {
+impl<'a> Lexer<'a> {
     pub(in crate::frontend::lexer_v2) fn newline_token(&mut self) -> LexerResultType<'a> {
         // save the position of the start line and column
         let start_line = self.current_line;
@@ -26,11 +24,13 @@ impl<'a> LexerV2<'a> {
             }
             // If the symbol is a random character, throw an Error
             Some((_, ch)) => {
-                return Err(lexical_error(
-                    ch.to_string(),
-                    "newline".to_string(),
-                    self.current_line,
-                    self.current_col,
+                return Err(ErrorHandler::new(
+                    ErrorKind::Lexical,
+                    format!("Unexpected token: {}", ch),
+                    start_line,
+                    start_col,
+                    None,
+                    1,
                 ));
             }
             None => {
@@ -38,6 +38,7 @@ impl<'a> LexerV2<'a> {
                     token: Token::EOF,
                     current_line: start_line,
                     current_col: start_col,
+                    len: 1,
                 });
             }
         }
@@ -45,6 +46,7 @@ impl<'a> LexerV2<'a> {
             Token::Newline,
             start_line,
             start_col,
+            1,
         ))
     }
 
@@ -73,11 +75,15 @@ impl<'a> LexerV2<'a> {
         // check if number has non-digit character
         if let Some((_, ch)) = self.peek() {
             if ch.is_alphabetic() || ch == '_' {
-                return Err(lexical_error(
-                    ch.to_string(),
-                    "digit (0-9)".to_string(),
-                    self.current_line,
-                    self.current_col,
+                self.consume_word();
+                let len = self.current_col - start_col;
+                return Err(ErrorHandler::new(
+                    ErrorKind::Lexical,
+                    format!("Unexpected char '{}' in number", ch),
+                    start_line,
+                    start_col,
+                    Some("digit (0-9)".to_string()),
+                    len,
                 ));
             }
         }
@@ -85,27 +91,38 @@ impl<'a> LexerV2<'a> {
         // parse the text to number and check for overflow
         let token = if is_float {
             let number = text_number.parse::<f64>().map_err(|_| {
-                lexical_error(
-                    text_number.to_string(),
-                    "valid f64".to_string(),
+                let len = self.current_col - start_col;
+                ErrorHandler::new(
+                    ErrorKind::Lexical,
+                    format!("Invalid float literal '{}'", text_number),
                     start_line,
                     start_col,
+                    Some("valid f64".to_string()),
+                    len,
                 )
             })?;
             Token::Literal(Literal::Float(number))
         } else {
             let number = text_number.parse::<i64>().map_err(|_| {
-                lexical_error(
-                    text_number.to_string(),
-                    "valid i64 (overflow)".to_string(),
+                let len = self.current_col - start_col;
+                ErrorHandler::new(
+                    ErrorKind::Lexical,
+                    format!("Integer literal '{}' is too large", text_number),
                     start_line,
                     start_col,
+                    Some("valid i64".to_string()),
+                    len,
                 )
             })?;
             Token::Literal(Literal::Int(number))
         };
 
-        return Ok(SpannedToken::create_token(token, start_line, start_col));
+        return Ok(SpannedToken::create_token(
+            token,
+            start_line,
+            start_col,
+            self.current_col - start_col,
+        ));
     }
 
     pub(in crate::frontend::lexer_v2) fn string_token(&mut self) -> LexerResultType<'a> {
@@ -115,11 +132,13 @@ impl<'a> LexerV2<'a> {
 
         // get the start position of a string
         let Some((start_quote, _)) = self.peek() else {
-            return Err(lexical_error(
-                "EOF".to_string(),
-                "closing '\"'".to_string(),
+            return Err(ErrorHandler::new(
+                ErrorKind::Lexical,
+                "Unterminated string literal".to_string(),
                 self.current_line,
                 self.current_col,
+                Some("closing '\"'".to_string()),
+                1,
             ));
         };
 
@@ -132,22 +151,27 @@ impl<'a> LexerV2<'a> {
                         Token::Literal(Literal::Text(string)),
                         start_line,
                         start_col,
+                        self.current_col - start_col,
                     ));
                 }
                 Some((_, '\r' | '\n')) => {
-                    return Err(lexical_error(
-                        "newline".to_string(),
-                        "letter".to_string(),
+                    return Err(ErrorHandler::new(
+                        ErrorKind::Lexical,
+                        "Unterminated string literal before newline".to_string(),
                         self.current_line,
                         self.current_col,
+                        Some("closing '\"'".to_string()),
+                        1,
                     ));
                 }
                 None => {
-                    return Err(lexical_error(
-                        "EOF".to_string(),
-                        "closing '\"'".to_string(),
+                    return Err(ErrorHandler::new(
+                        ErrorKind::Lexical,
+                        "Unterminated string literal".to_string(),
                         self.current_line,
                         self.current_col,
+                        Some("closing '\"'".to_string()),
+                        1,
                     ));
                 }
                 Some(_) => {
@@ -183,7 +207,12 @@ impl<'a> LexerV2<'a> {
             self.classify_literal(keyword)
         };
 
-        return Ok(SpannedToken::create_token(token, start_line, start_col));
+        return Ok(SpannedToken::create_token(
+            token,
+            start_line,
+            start_col,
+            self.current_col - start_col,
+        ));
     }
 
     pub(in crate::frontend::lexer_v2) fn comparative_tokens(&mut self) -> LexerResultType<'a> {
@@ -210,7 +239,12 @@ impl<'a> LexerV2<'a> {
             _ => unreachable!(),
         };
 
-        Ok(SpannedToken::create_token(token, start_line, start_col))
+        Ok(SpannedToken::create_token(
+            token,
+            start_line,
+            start_col,
+            self.current_col - start_col,
+        ))
     }
 
     pub(in crate::frontend::lexer_v2) fn math_tokens(&mut self) -> LexerResultType<'a> {
@@ -246,7 +280,12 @@ impl<'a> LexerV2<'a> {
             _ => unreachable!(),
         };
 
-        Ok(SpannedToken::create_token(token, start_line, start_col))
+        Ok(SpannedToken::create_token(
+            token,
+            start_line,
+            start_col,
+            self.current_col - start_col,
+        ))
     }
 
     pub(in crate::frontend::lexer_v2) fn comment_tokens(&mut self) -> LexerResultType<'a> {
@@ -264,6 +303,7 @@ impl<'a> LexerV2<'a> {
             Token::OpType(OpType::Divide),
             start_line,
             start_col,
+            0,
         ))
     }
 
@@ -284,6 +324,6 @@ impl<'a> LexerV2<'a> {
             _ => unreachable!(),
         };
 
-        Ok(SpannedToken::create_token(token, start_line, start_col))
+        Ok(SpannedToken::create_token(token, start_line, start_col, 1))
     }
 }

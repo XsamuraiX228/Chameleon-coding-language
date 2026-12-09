@@ -1,4 +1,4 @@
-use crate::diagnostic::diagnostic::{ErrorHandler, easy_error};
+use crate::diagnostic::error_diangostic::{ErrorHandler, ErrorKind};
 use crate::frontend::token::{Literal, OpType, Token, VarType};
 
 use super::bparser::Bparser;
@@ -9,14 +9,22 @@ impl<'a> Bparser<'a> {
         self.lexer.peek().map(|spanned| &spanned.token)
     }
 
-    pub(super) fn peek_line(&mut self) -> Option<usize> {
-        self.lexer.peek().map(|spanned| spanned.current_line)
-    }
-
     pub(super) fn next_token(&mut self) -> Option<Token<'a>> {
         let next_token = self.lexer.next()?;
         self.current_line = next_token.current_line;
+        self.current_col = next_token.current_col;
+        self.current_len = next_token.len;
         Some(next_token.token)
+    }
+
+    pub(super) fn peek_span(&mut self) -> (usize, usize, usize) {
+        match self.lexer.peek() {
+            Some(spanned) if !matches!(spanned.token, Token::EOF | Token::Newline) => {
+                (spanned.current_line, spanned.current_col, spanned.len)
+            }
+            Some(spanned) => (spanned.current_line, spanned.current_col, 1),
+            None => (self.current_line, self.current_col + self.current_len, 1),
+        }
     }
 
     pub(super) fn add_constant(&mut self, value: Constants) -> u16 {
@@ -43,9 +51,13 @@ impl<'a> Bparser<'a> {
         if let Some(index) = self.variables.iter().position(|v| v.name == name) {
             Ok(index as u16)
         } else {
-            Err(easy_error(
-                format!("Undeclared variable: '{}'", name),
+            Err(ErrorHandler::new(
+                ErrorKind::Syntax,
+                format!("Undeclared variable '{}'", name),
                 self.current_line,
+                self.current_col,
+                None,
+                self.current_len,
             ))
         }
     }
@@ -54,9 +66,13 @@ impl<'a> Bparser<'a> {
         if let Some(&id) = self.function_regestry.get(name) {
             Ok(id)
         } else {
-            Err(easy_error(
+            Err(ErrorHandler::new(
+                ErrorKind::Syntax,
                 format!("Function '{}' not found", name),
                 self.current_line,
+                self.current_col,
+                None,
+                self.current_len,
             ))
         }
     }
@@ -66,21 +82,36 @@ impl<'a> Bparser<'a> {
             Some(Token::Literal(Literal::Int(num))) => Ok(num),
             Some(Token::OpType(OpType::Minus)) => match self.next_token() {
                 Some(Token::Literal(Literal::Int(num))) => Ok(-num),
-                _ => Err(easy_error(
-                    "Expected number after '-'".to_string(),
+                _ => Err(ErrorHandler::new(
+                    ErrorKind::Syntax,
+                    "Expected number after '-'",
                     self.current_line,
+                    self.current_col,
+                    Some("integer".to_string()),
+                    self.current_len,
                 )),
             },
-            _ => Err(easy_error("Expected number".to_string(), self.current_line)),
+            _ => Err(ErrorHandler::new(
+                ErrorKind::Syntax,
+                "Expected number",
+                self.current_line,
+                self.current_col,
+                Some("integer".to_string()),
+                self.current_len,
+            )),
         }
     }
 
     pub(super) fn get_name(&mut self) -> Result<&'a str, ErrorHandler> {
         match self.next_token() {
             Some(Token::Literal(Literal::Ident(name))) => Ok(name),
-            _ => Err(easy_error(
-                "Expected variable name".to_string(),
+            _ => Err(ErrorHandler::new(
+                ErrorKind::Syntax,
+                "Expected variable name",
                 self.current_line,
+                self.current_col,
+                Some("identifier".to_string()),
+                self.current_len,
             )),
         }
     }
@@ -93,9 +124,13 @@ impl<'a> Bparser<'a> {
                 VarType::Bool => Ok(DataType::Bool),
                 VarType::String => Ok(DataType::String),
             },
-            _ => Err(easy_error(
-                "Expected VarType token".to_string(),
+            _ => Err(ErrorHandler::new(
+                ErrorKind::Syntax,
+                "Expected type annotation",
                 self.current_line,
+                self.current_col,
+                Some("type (int, float, bool, string)".to_string()),
+                self.current_len,
             )),
         }
     }

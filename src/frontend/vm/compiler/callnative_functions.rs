@@ -1,7 +1,7 @@
 use super::bparser::Bparser;
 use super::types::CallType;
 use crate::{
-    diagnostic::diagnostic::{ErrorHandler, easy_error},
+    diagnostic::error_diangostic::{ErrorHandler, ErrorKind},
     frontend::{
         token::{FuncKeyWord, OpType, Token},
         vm::compiler::{opcodes::Opcode, types::DataType},
@@ -11,9 +11,14 @@ use crate::{
 impl<'a> Bparser<'a> {
     pub(super) fn parse_func(&mut self, fw_type: FuncKeyWord) -> Result<DataType, ErrorHandler> {
         if !matches!(self.peek_token(), Some(Token::OpType(OpType::LParen))) {
-            return Err(easy_error(
-                "Expected '(' after functions definitions".to_string(),
-                self.current_line,
+            let (line, col, len) = self.peek_span();
+            return Err(ErrorHandler::new(
+                ErrorKind::Syntax,
+                "Expected '(' after function name",
+                line,
+                col,
+                Some("(".to_string()),
+                len,
             ));
         }
 
@@ -24,9 +29,13 @@ impl<'a> Bparser<'a> {
             FuncKeyWord::Sin => {
                 let t = self.expr_bp(0)?;
                 if t != DataType::Float {
-                    return Err(easy_error(
-                        "Sin expects Float".to_string(),
+                    return Err(ErrorHandler::new(
+                        ErrorKind::Syntax,
+                        "Sin expects Float",
                         self.current_line,
+                        self.current_col,
+                        Some("Float".to_string()),
+                        self.current_len,
                     ));
                 }
                 CallType::Sin
@@ -34,9 +43,13 @@ impl<'a> Bparser<'a> {
             FuncKeyWord::Cos => {
                 let t = self.expr_bp(0)?;
                 if t != DataType::Float {
-                    return Err(easy_error(
-                        "Cos expects Float".to_string(),
+                    return Err(ErrorHandler::new(
+                        ErrorKind::Syntax,
+                        "Cos expects Float",
                         self.current_line,
+                        self.current_col,
+                        Some("Float".to_string()),
+                        self.current_len,
                     ));
                 }
                 CallType::Cos
@@ -44,9 +57,13 @@ impl<'a> Bparser<'a> {
             FuncKeyWord::Sqrt => {
                 let t = self.expr_bp(0)?;
                 if t != DataType::Float {
-                    return Err(easy_error(
-                        "Sqrt expects Float".to_string(),
+                    return Err(ErrorHandler::new(
+                        ErrorKind::Syntax,
+                        "Sqrt expects Float",
                         self.current_line,
+                        self.current_col,
+                        Some("Float".to_string()),
+                        self.current_len,
                     ));
                 }
                 CallType::Sqrt
@@ -59,9 +76,13 @@ impl<'a> Bparser<'a> {
                     DataType::Int => CallType::AbsInt,
                     DataType::Float => CallType::AbsFloat,
                     _ => {
-                        return Err(easy_error(
-                            "Abs expects Int or Float".to_string(),
+                        return Err(ErrorHandler::new(
+                            ErrorKind::Syntax,
+                            "Abs expects Int or Float",
                             self.current_line,
+                            self.current_col,
+                            Some("Int or Float".to_string()),
+                            self.current_len,
                         ));
                     }
                 }
@@ -72,9 +93,14 @@ impl<'a> Bparser<'a> {
                 let val_1_type = self.expr_bp(0)?;
 
                 if !matches!(self.peek_token(), Some(Token::Comma)) {
-                    return Err(easy_error(
-                        "Expected ',' after first argument".to_string(),
-                        self.current_line,
+                    let (line, col, len) = self.peek_span();
+                    return Err(ErrorHandler::new(
+                        ErrorKind::Syntax,
+                        "Expected ',' after first argument",
+                        line,
+                        col,
+                        Some(",".to_string()),
+                        len,
                     ));
                 }
 
@@ -83,9 +109,13 @@ impl<'a> Bparser<'a> {
                 let val_2_type = self.expr_bp(0)?;
 
                 if val_1_type != val_2_type {
-                    return Err(easy_error(
-                        "Type mismatch in function".to_string(),
+                    return Err(ErrorHandler::new(
+                        ErrorKind::Syntax,
+                        "Type mismatch in function",
                         self.current_line,
+                        self.current_col,
+                        Some(format!("{:?}", val_1_type)),
+                        self.current_len,
                     ));
                 }
 
@@ -130,9 +160,14 @@ impl<'a> Bparser<'a> {
         };
 
         if !matches!(self.peek_token(), Some(Token::OpType(OpType::RParen))) {
-            return Err(easy_error(
-                "Expected ')' to close function".to_string(),
-                self.current_line,
+            let (line, col, len) = self.peek_span();
+            return Err(ErrorHandler::new(
+                ErrorKind::Syntax,
+                "Expected ')' to close function",
+                line,
+                col,
+                Some(")".to_string()),
+                len,
             ));
         }
 

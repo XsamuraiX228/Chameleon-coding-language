@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::iter::Peekable;
 use std::vec::IntoIter;
 
-use crate::diagnostic::diagnostic::{ErrorHandler, easy_error, hard_error};
+use crate::diagnostic::error_diangostic::{ErrorHandler, ErrorKind};
 use crate::dialect::SyntaxDict;
 use crate::frontend::lexer_v2::lexer_v2::SpannedToken;
 use crate::frontend::token::{KeyWordType, Literal, OpType, Token};
@@ -19,6 +19,8 @@ pub struct Bparser<'a> {
     pub(super) constants: Vec<Constants>,
     pub(super) variables: Vec<VarInfo<'a>>,
     pub(super) current_line: usize,
+    pub(super) current_col: usize,
+    pub(super) current_len: usize,
     pub(super) dialect: &'a SyntaxDict,
     pub(crate) function_list: Vec<UserFunction<'a>>,
     pub(super) function_regestry: HashMap<String, usize>,
@@ -36,6 +38,8 @@ impl<'a> Bparser<'a> {
             function_list: Vec::new(),
             function_regestry: HashMap::new(),
             current_line: 1,
+            current_col: 1,
+            current_len: 1,
             dialect,
             return_type: DataType::Int,
             has_return: false,
@@ -47,13 +51,23 @@ impl<'a> Bparser<'a> {
         expected: KeyWordType,
         context: KeyWordType,
     ) -> Result<(), ErrorHandler> {
-        let curr_token = self.next_token();
-        if curr_token == Some(Token::KeyWord(expected)) {
+        if matches!(self.peek_token(), Some(Token::KeyWord(kw)) if *kw == expected) {
+            self.next_token();
             return Ok(());
         }
+
+        let (line, col, len) = self.peek_span();
         let error_kw_str = self.dialect.get_kw_word(expected);
         let context_kw_str = self.dialect.get_kw_word(context);
-        Err(hard_error(error_kw_str, context_kw_str, self.current_line))
+
+        Err(ErrorHandler::new(
+            ErrorKind::Syntax,
+            format!("Missing keyword after '{}' block", context_kw_str),
+            line,
+            col,
+            Some(error_kw_str),
+            len,
+        ))
     }
 
     pub fn debug_dump(&self) {
@@ -116,9 +130,14 @@ impl<'a> Bparser<'a> {
 
     pub(super) fn reserve_function(&mut self, name: &str) -> Result<usize, ErrorHandler> {
         if self.function_regestry.contains_key(name) {
-            return Err(easy_error(
+            let (line, col, len) = self.peek_span();
+            return Err(ErrorHandler::new(
+                ErrorKind::Syntax,
                 format!("Redefinition of function '{}'", name),
-                self.current_line,
+                line,
+                col,
+                None,
+                len,
             ));
         }
 
@@ -180,13 +199,37 @@ impl<'a> Bparser<'a> {
         output
     }
 
-    pub fn start_byteparsing(&mut self) -> Result<Vec<u8>, ErrorHandler> {
-        while let Some(_) = self.peek_token() {
-            self.byteparse_block()?;
+    pub fn start_byteparsing(&mut self) -> Result<Vec<u8>, Vec<ErrorHandler>> {
+        let mut errors: Vec<ErrorHandler> = Vec::new();
+
+        while self.peek_token().is_some() {
+            if let Err(err) = self.byteparse_block() {
+                errors.push(err);
+                self.synchronize();
+            }
         }
+
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+
         self.to_u8(Opcode::Stop as u8);
-        let b_code = self.serialized();
-        Ok(b_code)
+        Ok(self.serialized())
+    }
+
+    fn synchronize(&mut self) {
+        while let Some(token) = self.peek_token() {
+            match token {
+                Token::Newline | Token::Semicolon => {
+                    self.next_token();
+                    break;
+                }
+                Token::EOF => break,
+                _ => {
+                    self.next_token();
+                }
+            }
+        }
     }
 
     pub fn byteparse_block(&mut self) -> Result<(), ErrorHandler> {
@@ -233,9 +276,14 @@ impl<'a> Bparser<'a> {
                         self.handle_assignment_op(var_name, ISub, FSub, false)?;
                     }
                     _ => {
-                        return Err(easy_error(
-                            "Expected assignment or modification operator".to_string(),
-                            self.current_line,
+                        let (line, col, len) = self.peek_span();
+                        return Err(ErrorHandler::new(
+                            ErrorKind::Syntax,
+                            "Expected assignment or modification operator",
+                            line,
+                            col,
+                            Some("++, --, +=, or -=".to_string()),
+                            len,
                         ));
                     }
                 }
@@ -244,10 +292,14 @@ impl<'a> Bparser<'a> {
             None => Ok(()),
             Some(t) => {
                 let token_clone = t.clone();
-                let current_line = self.peek_line().unwrap();
-                Err(easy_error(
+                let (line, col, len) = self.peek_span();
+                Err(ErrorHandler::new(
+                    ErrorKind::Syntax,
                     format!("Unexpected token: {:?}", token_clone),
-                    current_line,
+                    line,
+                    col,
+                    None,
+                    len,
                 ))
             }
         }

@@ -1,4 +1,4 @@
-use crate::diagnostic::diagnostic::{ErrorHandler, easy_error};
+use crate::diagnostic::error_diangostic::{ErrorHandler, ErrorKind};
 use crate::frontend::token::{KeyWordType, Literal, OpType, Token};
 
 use super::bparser::Bparser;
@@ -30,9 +30,13 @@ impl<'a> Bparser<'a> {
                     self.to_u8_with_args(Opcode::LoadConst as u8, const_idx);
                 }
                 _ => {
-                    return Err(easy_error(
-                        "Modification can only be applied to Int or Float".to_string(),
+                    return Err(ErrorHandler::new(
+                        ErrorKind::Syntax,
+                        "Modification can only be applied to Int or Float",
                         self.current_line,
+                        self.current_col,
+                        None,
+                        self.current_len,
                     ));
                 }
             }
@@ -40,12 +44,16 @@ impl<'a> Bparser<'a> {
         } else {
             let right_type = self.expr_bp(0)?;
             if var_type != right_type {
-                return Err(easy_error(
+                return Err(ErrorHandler::new(
+                    ErrorKind::Syntax,
                     format!(
                         "Type mismatch: cannot apply operation to {:?} and {:?}",
                         var_type, right_type
                     ),
                     self.current_line,
+                    self.current_col,
+                    None,
+                    self.current_len,
                 ));
             }
         }
@@ -55,9 +63,13 @@ impl<'a> Bparser<'a> {
             DataType::Int => self.to_u8(int_op as u8),
             DataType::Float => self.to_u8(float_op as u8),
             _ => {
-                return Err(easy_error(
-                    "Operation can only be applied to Int or Float".to_string(),
+                return Err(ErrorHandler::new(
+                    ErrorKind::Syntax,
+                    "Operation can only be applied to Int or Float",
                     self.current_line,
+                    self.current_col,
+                    None,
+                    self.current_len,
                 ));
             }
         }
@@ -105,9 +117,13 @@ impl<'a> Bparser<'a> {
                     let func = self.function_list.get(func_id).unwrap();
 
                     if arg_count != func.args_amout {
-                        return Err(easy_error(
+                        return Err(ErrorHandler::new(
+                            ErrorKind::Syntax,
                             format!("Expected {} args, got {}", func.args_amout, arg_count),
                             self.current_line,
+                            self.current_col,
+                            None,
+                            self.current_len,
                         ));
                     }
                     let return_type = func.return_type;
@@ -129,9 +145,13 @@ impl<'a> Bparser<'a> {
                 let inner_type = self.expr_bp(0)?;
                 if let Some(token) = self.next_token() {
                     if token != Token::OpType(OpType::RParen) {
-                        return Err(easy_error(
-                            "Expected matching ')'".to_string(),
+                        return Err(ErrorHandler::new(
+                            ErrorKind::Syntax,
+                            "Expected matching ')'",
                             self.current_line,
+                            self.current_col,
+                            Some(")".to_string()),
+                            self.current_len,
                         ));
                     }
                 }
@@ -146,9 +166,13 @@ impl<'a> Bparser<'a> {
                 OpType::Plus | OpType::Minus => {
                     let num_type = self.expr_bp(11)?;
                     if num_type != DataType::Int && num_type != DataType::Float {
-                        return Err(easy_error(
-                            "Unary operator can only be applied to Int or Float".to_string(),
+                        return Err(ErrorHandler::new(
+                            ErrorKind::Syntax,
+                            "Unary operator can only be applied to Int or Float",
                             self.current_line,
+                            self.current_col,
+                            None,
+                            self.current_len,
                         ));
                     }
                     if op_type == OpType::Minus {
@@ -156,9 +180,13 @@ impl<'a> Bparser<'a> {
                             DataType::Int => self.to_u8(Opcode::INegate as u8),
                             DataType::Float => self.to_u8(Opcode::FNegate as u8),
                             _ => {
-                                return Err(easy_error(
-                                    "Unexpected tokens in Negate function".to_string(),
+                                return Err(ErrorHandler::new(
+                                    ErrorKind::Syntax,
+                                    "Unexpected tokens in Negate function",
                                     self.current_line,
+                                    self.current_col,
+                                    None,
+                                    self.current_len,
                                 ));
                             }
                         }
@@ -166,23 +194,35 @@ impl<'a> Bparser<'a> {
                     num_type
                 }
                 _ => {
-                    return Err(easy_error(
-                        "Unexpected operator".to_string(),
+                    return Err(ErrorHandler::new(
+                        ErrorKind::Syntax,
+                        "Unexpected operator",
                         self.current_line,
+                        self.current_col,
+                        None,
+                        self.current_len,
                     ));
                 }
             },
             Some(Token::FuncWord(fw)) => self.parse_func(fw)?,
             Some(Token::Unexpected(bad)) => {
-                return Err(easy_error(
+                return Err(ErrorHandler::new(
+                    ErrorKind::Syntax,
                     format!("Invalid token in expression: {}", bad),
-                    self.peek_line().unwrap(),
+                    self.current_line,
+                    self.current_col,
+                    None,
+                    self.current_len,
                 ));
             }
             _ => {
-                return Err(easy_error(
-                    "Expected number or variable".to_string(),
+                return Err(ErrorHandler::new(
+                    ErrorKind::Syntax,
+                    "Expected number or variable",
                     self.current_line,
+                    self.current_col,
+                    None,
+                    self.current_len,
                 ));
             }
         };
@@ -212,18 +252,26 @@ impl<'a> Bparser<'a> {
             let result_type = match op_token {
                 Token::KeyWord(KeyWordType::And) | Token::KeyWord(KeyWordType::Or) => {
                     if current_type != DataType::Bool || right_type != DataType::Bool {
-                        return Err(easy_error(
-                            "Logical operators expect Boolean expressions".to_string(),
+                        return Err(ErrorHandler::new(
+                            ErrorKind::Syntax,
+                            "Logical operators expect Boolean expressions",
                             self.current_line,
+                            self.current_col,
+                            None,
+                            self.current_len,
                         ));
                     }
                     DataType::Bool
                 }
                 Token::CmpOp(_) => {
                     if current_type != right_type {
-                        return Err(easy_error(
-                            "Cannot compare different types".to_string(),
+                        return Err(ErrorHandler::new(
+                            ErrorKind::Syntax,
+                            "Cannot compare different types",
                             self.current_line,
+                            self.current_col,
+                            None,
+                            self.current_len,
                         ));
                     }
                     DataType::Bool
@@ -232,9 +280,13 @@ impl<'a> Bparser<'a> {
                     if current_type != right_type {
                         println!("{:?}", current_type);
                         println!("{:?}", right_type);
-                        return Err(easy_error(
-                            "Type mismatch in math expression".to_string(),
+                        return Err(ErrorHandler::new(
+                            ErrorKind::Syntax,
+                            "Type mismatch in math expression",
                             self.current_line,
+                            self.current_col,
+                            None,
+                            self.current_len,
                         ));
                     }
                     current_type
@@ -249,9 +301,13 @@ impl<'a> Bparser<'a> {
                     DataType::Int => self.to_u8(token.to_opcode_int() as u8),
                     DataType::Float => self.to_u8(token.to_opcode_float() as u8),
                     _ => {
-                        return Err(easy_error(
-                            "Invalid operation for this data type".to_string(),
+                        return Err(ErrorHandler::new(
+                            ErrorKind::Syntax,
+                            "Invalid operation for this data type",
                             self.current_line,
+                            self.current_col,
+                            None,
+                            self.current_len,
                         ));
                     }
                 },
@@ -259,15 +315,18 @@ impl<'a> Bparser<'a> {
                     DataType::Int => self.to_u8(op_type.to_opcode_int() as u8),
                     DataType::Float => self.to_u8(op_type.to_opcode_float() as u8),
                     _ => {
-                        return Err(easy_error(
-                            "Invalid operation for this data type".to_string(),
+                        return Err(ErrorHandler::new(
+                            ErrorKind::Syntax,
+                            "Invalid operation for this data type",
                             self.current_line,
+                            self.current_col,
+                            None,
+                            self.current_len,
                         ));
                     }
                 },
                 _ => unreachable!(),
             }
-
             current_type = result_type
         }
         Ok(current_type)

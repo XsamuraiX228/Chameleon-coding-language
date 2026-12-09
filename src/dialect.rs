@@ -1,6 +1,5 @@
-use crate::diagnostic::diagnostic::lexical_error;
 use crate::{
-    diagnostic::diagnostic::ErrorHandler,
+    diagnostic::error_diangostic::{ErrorHandler, ErrorKind},
     frontend::token::{FuncKeyWord, KeyWordType, VarType},
 };
 use std::collections::HashMap;
@@ -199,10 +198,12 @@ impl SyntaxDict {
             "Russian" => Ok(Self::russian_style()),
             "Japanese" => Ok(Self::japanese_style()),
             "English" => Ok(Self::default_english()),
-            unknown => Err(lexical_error(
-                unknown.to_string(),
-                "known dialect (English, Russian, Japanese)".to_string(),
+            unknown => Err(ErrorHandler::new(
+                ErrorKind::Dialect,
+                format!("Unknown dialect '{}'", unknown),
                 1,
+                1,
+                Some("English, Russian, or Japanese".to_string()),
                 1,
             )),
         }

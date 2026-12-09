@@ -1,13 +1,13 @@
-use crate::diagnostic::diagnostic::{ErrorHandler, lexical_error};
+use crate::diagnostic::error_diangostic::{ErrorHandler, ErrorKind};
 use crate::dialect::SyntaxDict;
 use crate::frontend::lexer_v2::lexer_v2_utils::utils::get_dialect;
 use crate::frontend::token::Token;
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpannedToken<'a> {
     pub token: Token<'a>,
     pub current_line: usize,
     pub current_col: usize,
+    pub len: usize,
 }
 
 impl<'a> SpannedToken<'a> {
@@ -15,16 +15,18 @@ impl<'a> SpannedToken<'a> {
         token: Token<'a>,
         current_line: usize,
         current_col: usize,
+        len: usize,
     ) -> SpannedToken<'a> {
         Self {
             token,
             current_line,
             current_col,
+            len,
         }
     }
 }
 
-pub struct LexerV2<'a> {
+pub struct Lexer<'a> {
     pub(super) raw_code: &'a str,
     pub(super) config: SyntaxDict,
     pub(super) current_line: usize,
@@ -32,7 +34,7 @@ pub struct LexerV2<'a> {
     pub(super) chars: std::iter::Peekable<std::str::CharIndices<'a>>,
 }
 
-impl<'a> LexerV2<'a> {
+impl<'a> Lexer<'a> {
     pub fn new(input: &'a str) -> Result<Self, ErrorHandler> {
         let (config, code, current_line) = get_dialect(input)?;
         Ok(Self {
@@ -54,6 +56,7 @@ impl<'a> LexerV2<'a> {
                 token: Token::EOF,
                 current_line: self.current_line,
                 current_col: self.current_col,
+                len: 1,
             });
         };
 
@@ -67,25 +70,39 @@ impl<'a> LexerV2<'a> {
             '/' => self.comment_tokens(),
             '(' | ')' | '{' | '}' | ';' | ':' | ',' => self.symbol_tokens(),
             unexpected_char => {
-                return Err(lexical_error(
-                    unexpected_char.to_string(),
-                    "Unexpected char".to_string(),
+                return Err(ErrorHandler::new(
+                    ErrorKind::Lexical,
+                    format!("Unexpected character: {}", unexpected_char),
                     self.current_line,
                     self.current_col,
+                    None,
+                    1,
                 ));
             }
         }
     }
 
-    pub fn tokenizer(&mut self) -> Result<(Vec<SpannedToken<'a>>, &SyntaxDict), ErrorHandler> {
+    pub fn tokenizer(&mut self) -> Result<(Vec<SpannedToken<'a>>, &SyntaxDict), Vec<ErrorHandler>> {
         let mut tokens = Vec::new();
+        let mut errors: Vec<ErrorHandler> = Vec::new();
         loop {
-            let token = self.next_token()?;
-            let done = token.token == Token::EOF;
-            tokens.push(token);
+            let mut done = false;
+            match self.next_token() {
+                Ok(token) => {
+                    done = token.token == Token::EOF;
+                    tokens.push(token);
+                }
+                Err(err) => {
+                    errors.push(err);
+                    self.skip_until_newline();
+                }
+            }
             if done {
                 break;
             }
+        }
+        if !errors.is_empty() {
+            return Err(errors);
         }
         Ok((tokens, &self.config))
     }

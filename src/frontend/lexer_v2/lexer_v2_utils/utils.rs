@@ -1,6 +1,6 @@
-use crate::diagnostic::diagnostic::ErrorHandler;
+use crate::diagnostic::error_diangostic::ErrorHandler;
 use crate::dialect::SyntaxDict;
-use crate::frontend::lexer_v2::lexer_v2::LexerV2;
+use crate::frontend::lexer_v2::lexer_v2::Lexer;
 use crate::frontend::token::Literal;
 use crate::frontend::token::Token;
 
@@ -24,7 +24,7 @@ pub(in crate::frontend::lexer_v2) fn get_dialect<'a>(
     }
 }
 
-impl<'a> LexerV2<'a> {
+impl<'a> Lexer<'a> {
     // Pick the symbol
     pub(in crate::frontend::lexer_v2) fn peek(&mut self) -> Option<(usize, char)> {
         self.chars.peek().copied()

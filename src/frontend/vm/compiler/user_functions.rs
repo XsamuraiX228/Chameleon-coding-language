@@ -1,5 +1,5 @@
 use crate::{
-    diagnostic::diagnostic::{ErrorHandler, easy_error},
+    diagnostic::error_diangostic::{ErrorHandler, ErrorKind},
     frontend::{
         token::{FuncOp, OpType, Token},
         vm::compiler::{bparser::Bparser, opcodes::Opcode, types::DataType},
@@ -31,9 +31,14 @@ impl<'a> Bparser<'a> {
         let global_variables = std::mem::take(&mut self.variables);
 
         if !matches!(self.peek_token(), Some(Token::OpType(OpType::LParen))) {
-            return Err(easy_error(
-                "Expected '(' after function name".to_string(),
-                self.current_line,
+            let (line, col, len) = self.peek_span();
+            return Err(ErrorHandler::new(
+                ErrorKind::Syntax,
+                "Expected '(' after function name",
+                line,
+                col,
+                Some("(".to_string()),
+                len,
             ));
         }
         self.next_token(); // Skip (
@@ -43,9 +48,14 @@ impl<'a> Bparser<'a> {
             let var_name = self.get_name()?; // Get var name
 
             if !matches!(self.peek_token(), Some(Token::UserFunc(FuncOp::Colon))) {
-                return Err(easy_error(
-                    "Expected ':' after variable name".to_string(),
-                    self.current_line,
+                let (line, col, len) = self.peek_span();
+                return Err(ErrorHandler::new(
+                    ErrorKind::Syntax,
+                    "Expected ':' after variable name",
+                    line,
+                    col,
+                    Some(":".to_string()),
+                    len,
                 ));
             }
             self.next_token(); // Skip :
@@ -58,9 +68,13 @@ impl<'a> Bparser<'a> {
                 self.next_token(); // Skip ,
 
                 if matches!(self.peek_token(), Some(Token::OpType(OpType::RParen))) {
-                    return Err(easy_error(
-                        "Trailing comma is not allowed".to_string(),
+                    return Err(ErrorHandler::new(
+                        ErrorKind::Syntax,
+                        "Trailing comma is not allowed",
                         self.current_line,
+                        self.current_col,
+                        None,
+                        self.current_len,
                     ));
                 }
             }
@@ -72,9 +86,14 @@ impl<'a> Bparser<'a> {
         }
 
         if !matches!(self.peek_token(), Some(Token::UserFunc(FuncOp::Arrow))) {
-            return Err(easy_error(
-                "Expected '->' to specify return type".to_string(),
-                self.current_line,
+            let (line, col, len) = self.peek_span();
+            return Err(ErrorHandler::new(
+                ErrorKind::Syntax,
+                "Expected '->' to specify return type",
+                line,
+                col,
+                Some("->".to_string()),
+                len,
             ));
         }
         self.next_token(); // Skip ->
@@ -82,9 +101,14 @@ impl<'a> Bparser<'a> {
         let return_type = self.get_type()?;
 
         if !matches!(self.peek_token(), Some(Token::UserFunc(FuncOp::OpenCurly))) {
-            return Err(easy_error(
-                "Expected '{' before function body".to_string(),
-                self.current_line,
+            let (line, col, len) = self.peek_span();
+            return Err(ErrorHandler::new(
+                ErrorKind::Syntax,
+                "Expected '{' before function body",
+                line,
+                col,
+                Some("{".to_string()),
+                len,
             ));
         }
         self.next_token(); // Skip {
@@ -96,15 +120,29 @@ impl<'a> Bparser<'a> {
         self.has_return = false;
 
         while !matches!(self.peek_token(), Some(Token::UserFunc(FuncOp::CloseCurly))) {
+            if matches!(self.peek_token(), Some(Token::EOF) | None) {
+                let (line, col, len) = self.peek_span();
+                return Err(ErrorHandler::new(
+                    ErrorKind::Syntax,
+                    "Expected } after function body",
+                    line,
+                    col,
+                    Some("{".to_string()),
+                    len,
+                ));
+            }
             self.byteparse_block()?;
         }
-
         self.next_token(); // Skip }
 
         if !self.has_return {
-            return Err(easy_error(
-                format!("Function '{}' is missing a RETURN statement", f_name),
+            return Err(ErrorHandler::new(
+                ErrorKind::Syntax,
+                format!("Function '{}' is missing a return statement", f_name),
                 self.current_line,
+                self.current_col,
+                None,
+                self.current_len,
             ));
         }
 
@@ -138,12 +176,16 @@ impl<'a> Bparser<'a> {
         let expected = self.return_type;
 
         if result_type != expected {
-            return Err(easy_error(
+            return Err(ErrorHandler::new(
+                ErrorKind::Syntax,
                 format!(
                     "Mismatched return type. Expected {:?}, found {:?}",
                     expected, result_type
                 ),
                 self.current_line,
+                self.current_col,
+                Some(format!("{:?}", expected)),
+                self.current_len,
             ));
         }
 

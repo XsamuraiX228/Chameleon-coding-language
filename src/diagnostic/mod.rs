@@ -1,1 +1,1 @@
-pub mod diagnostic;
+pub mod error_diangostic;

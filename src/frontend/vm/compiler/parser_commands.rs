@@ -1,4 +1,4 @@
-use crate::diagnostic::diagnostic::{ErrorHandler, easy_error};
+use crate::diagnostic::error_diangostic::{ErrorHandler, ErrorKind};
 use crate::frontend::token::{CmpOp, KeyWordType, Token};
 
 use super::bparser::Bparser;
@@ -9,12 +9,18 @@ impl<'a> Bparser<'a> {
     pub(super) fn parse_let(&mut self) -> Result<(), ErrorHandler> {
         self.next_token();
         let var_name = self.get_name()?;
-        if self.next_token() != Some(Token::CmpOp(CmpOp::Equal)) {
-            return Err(easy_error(
-                format!("Expected token = after variable name"),
-                self.current_line,
+        if !matches!(self.peek_token(), Some(Token::CmpOp(CmpOp::Equal))) {
+            let (line, col, len) = self.peek_span();
+            return Err(ErrorHandler::new(
+                ErrorKind::Syntax,
+                "Expected '=' after variable name",
+                line,
+                col,
+                Some("=".to_string()),
+                len,
             ));
         }
+        self.next_token();
         let data_type = self.expr_bp(0)?;
         let var_id = self.add_variable(var_name, data_type);
         self.to_u8_with_args(Opcode::StoreVar as u8, var_id);
@@ -32,9 +38,13 @@ impl<'a> Bparser<'a> {
             DataType::Float => self.to_u8_with_args(Opcode::FInput as u8, var_id),
             DataType::String => self.to_u8_with_args(Opcode::SInput as u8, var_id),
             _ => {
-                return Err(easy_error(
-                    "Bool expressions can't be an argument for Input".to_string(),
+                return Err(ErrorHandler::new(
+                    ErrorKind::Syntax,
+                    "Bool variable cannot be an argument for input",
                     self.current_line,
+                    self.current_col,
+                    None,
+                    self.current_len,
                 ));
             }
         }
@@ -156,12 +166,18 @@ impl<'a> Bparser<'a> {
         // Read var name
         let var = self.get_name()?;
         let var_id = self.add_variable(var, DataType::Int);
-        if self.next_token() != Some(Token::CmpOp(CmpOp::Equal)) {
-            return Err(easy_error(
-                format!("Expected token = after variable name"),
-                self.current_line,
+        if !matches!(self.peek_token(), Some(Token::CmpOp(CmpOp::Equal))) {
+            let (line, col, len) = self.peek_span();
+            return Err(ErrorHandler::new(
+                ErrorKind::Syntax,
+                "Expected '=' after variable name",
+                line,
+                col,
+                Some("=".to_string()),
+                len,
             ));
         }
+        self.next_token();
         self.expr_bp(0)?;
 
         self.to_u8_with_args(Opcode::StoreVar as u8, var_id);
