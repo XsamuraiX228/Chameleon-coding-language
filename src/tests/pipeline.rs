@@ -4,8 +4,7 @@ use crate::frontend::lexer::Lexer;
 use crate::frontend::vm::compiler::bparser::Bparser;
 use crate::run_rvmpipeline;
 
-/// Результат компиляции: байткод main + байткод каждой функции.
-/// Именно это сравниваем между старым и новым парсером.
+/// Compile result: main bytecode + function bytecode
 #[derive(Debug, PartialEq)]
 struct Compiled {
     main: Vec<u8>,
@@ -35,8 +34,7 @@ fn compile_old(code: &str) -> Result<Compiled, String> {
     Ok(Compiled { main, functions })
 }
 
-/// TODO: когда появится новый Parser+Codegen, заменить тело на новый путь.
-/// Пока делегирует в старый, чтобы структура дифференциального теста была готова.
+/// TODO: When new Parser will be ready -> compiled_old(code) to compile_new(code)
 fn compile_new(code: &str) -> Result<Compiled, String> {
     compile_old(code)
 }
@@ -62,7 +60,7 @@ fn load(sub: &str, name: &str) -> String {
     std::fs::read_to_string(fixture_dir(sub).join(name)).unwrap()
 }
 
-/// Известные расхождения семантики: старый парсер принимает, новый (по плану v2) должен отклонять.
+/// Diverse beetween old and new parsers, old accept, new will reject
 const KNOWN_DIVERGENCES: &[&str] = &["bad03_if_int_condition.cham"];
 
 #[test]
@@ -107,7 +105,7 @@ fn invalid_fixtures_rejected_by_both() {
     }
 }
 
-/// Регрессия на FSub (token.rs: Minus => FPow): в байткоде должна быть 0x0C, а не 0x10.
+
 #[test]
 fn float_subtraction_uses_fsub_opcode() {
     let code = load("valid", "07_float_sub.cham");
