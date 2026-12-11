@@ -23,7 +23,7 @@ impl<'a> Bparser<'a> {
         self.next_token();
         let data_type = self.expr_bp(0)?;
         let var_id = self.add_variable(var_name, data_type);
-        self.to_u8_with_args(Opcode::StoreVar as u8, var_id);
+        self.emit_u8_with_args(Opcode::StoreVar as u8, var_id);
         Ok(())
     }
 
@@ -34,9 +34,9 @@ impl<'a> Bparser<'a> {
         let var_type = self.get_var_type(var_id);
 
         match var_type {
-            DataType::Int => self.to_u8_with_args(Opcode::IInput as u8, var_id),
-            DataType::Float => self.to_u8_with_args(Opcode::FInput as u8, var_id),
-            DataType::String => self.to_u8_with_args(Opcode::SInput as u8, var_id),
+            DataType::Int => self.emit_u8_with_args(Opcode::IInput as u8, var_id),
+            DataType::Float => self.emit_u8_with_args(Opcode::FInput as u8, var_id),
+            DataType::String => self.emit_u8_with_args(Opcode::SInput as u8, var_id),
             _ => {
                 return Err(ErrorHandler::new(
                     ErrorKind::Syntax,
@@ -55,10 +55,10 @@ impl<'a> Bparser<'a> {
         self.next_token();
         let expr_type = self.expr_bp(0)?;
         match expr_type {
-            DataType::Int => self.to_u8(Opcode::IPrint as u8),
-            DataType::Float => self.to_u8(Opcode::FPrint as u8),
-            DataType::Bool => self.to_u8(Opcode::BPrint as u8),
-            DataType::String => self.to_u8(Opcode::SPrint as u8),
+            DataType::Int => self.emit_u8(Opcode::IPrint as u8),
+            DataType::Float => self.emit_u8(Opcode::FPrint as u8),
+            DataType::Bool => self.emit_u8(Opcode::BPrint as u8),
+            DataType::String => self.emit_u8(Opcode::SPrint as u8),
         }
         Ok(())
     }
@@ -67,10 +67,10 @@ impl<'a> Bparser<'a> {
         self.next_token();
         let expr_type = self.expr_bp(0)?;
         match expr_type {
-            DataType::Int => self.to_u8(Opcode::IPrintln as u8),
-            DataType::Float => self.to_u8(Opcode::FPrintln as u8),
-            DataType::Bool => self.to_u8(Opcode::BPrintln as u8),
-            DataType::String => self.to_u8(Opcode::SPrintln as u8),
+            DataType::Int => self.emit_u8(Opcode::IPrintln as u8),
+            DataType::Float => self.emit_u8(Opcode::FPrintln as u8),
+            DataType::Bool => self.emit_u8(Opcode::BPrintln as u8),
+            DataType::String => self.emit_u8(Opcode::SPrintln as u8),
         }
         Ok(())
     }
@@ -89,7 +89,7 @@ impl<'a> Bparser<'a> {
         self.hard_expect(KeyWordType::Then, KeyWordType::If)?; // Check if THEN keyword was written
 
         let start_if_condition = self.bytecode.len();
-        self.to_u8_with_args(Opcode::JumpIfFalse as u8, 0); // send a Check for conditional
+        self.emit_u8_with_args(Opcode::JumpIfFalse as u8, 0); // send a Check for conditional
 
         while let Some(token) = self.peek_token() {
             match token {
@@ -115,7 +115,7 @@ impl<'a> Bparser<'a> {
     pub(super) fn parse_else(&mut self, jump_if_false_pos: usize) -> Result<(), ErrorHandler> {
         self.next_token();
         let jump_pos = self.bytecode.len();
-        self.to_u8_with_args(Opcode::Jump as u8, 0);
+        self.emit_u8_with_args(Opcode::Jump as u8, 0);
 
         let start_else_condition = self.bytecode.len() as u16;
         self.patch_address(jump_if_false_pos, start_else_condition);
@@ -143,7 +143,7 @@ impl<'a> Bparser<'a> {
         self.hard_expect(KeyWordType::Then, KeyWordType::While)?;
 
         let while_start = self.bytecode.len();
-        self.to_u8_with_args(Opcode::JumpIfFalse as u8, 0);
+        self.emit_u8_with_args(Opcode::JumpIfFalse as u8, 0);
 
         while let Some(token) = self.peek_token() {
             if *token == Token::KeyWord(KeyWordType::Wend) {
@@ -153,7 +153,7 @@ impl<'a> Bparser<'a> {
             self.byteparse_block()?;
         }
 
-        self.to_u8_with_args(Opcode::Jump as u8, start_loop);
+        self.emit_u8_with_args(Opcode::Jump as u8, start_loop);
 
         let end_idx = self.bytecode.len() as u16;
         self.patch_address(while_start, end_idx);
@@ -180,7 +180,7 @@ impl<'a> Bparser<'a> {
         self.next_token();
         self.expr_bp(0)?;
 
-        self.to_u8_with_args(Opcode::StoreVar as u8, var_id);
+        self.emit_u8_with_args(Opcode::StoreVar as u8, var_id);
         self.hard_expect(KeyWordType::To, KeyWordType::For)?;
 
         let limit = self.get_num()?;
@@ -195,17 +195,17 @@ impl<'a> Bparser<'a> {
 
         let loop_start = self.bytecode.len() as u16;
 
-        self.to_u8_with_args(Opcode::LoadVar as u8, var_id);
-        self.to_u8_with_args(Opcode::LoadConst as u8, limit_id);
+        self.emit_u8_with_args(Opcode::LoadVar as u8, var_id);
+        self.emit_u8_with_args(Opcode::LoadConst as u8, limit_id);
 
         if step_value > 0 {
-            self.to_u8(Opcode::ILessEq as u8);
+            self.emit_u8(Opcode::ILessEq as u8);
         } else {
-            self.to_u8(Opcode::IGreaterEq as u8);
+            self.emit_u8(Opcode::IGreaterEq as u8);
         }
 
         let for_jump_pos = self.bytecode.len();
-        self.to_u8_with_args(Opcode::JumpIfFalse as u8, 0);
+        self.emit_u8_with_args(Opcode::JumpIfFalse as u8, 0);
 
         while let Some(token) = self.peek_token() {
             if *token == Token::KeyWord(KeyWordType::Next) {
@@ -215,12 +215,12 @@ impl<'a> Bparser<'a> {
             self.byteparse_block()?;
         }
 
-        self.to_u8_with_args(Opcode::LoadVar as u8, var_id);
-        self.to_u8_with_args(Opcode::LoadConst as u8, step_idx);
-        self.to_u8(Opcode::IAdd as u8);
-        self.to_u8_with_args(Opcode::StoreVar as u8, var_id);
+        self.emit_u8_with_args(Opcode::LoadVar as u8, var_id);
+        self.emit_u8_with_args(Opcode::LoadConst as u8, step_idx);
+        self.emit_u8(Opcode::IAdd as u8);
+        self.emit_u8_with_args(Opcode::StoreVar as u8, var_id);
 
-        self.to_u8_with_args(Opcode::Jump as u8, loop_start);
+        self.emit_u8_with_args(Opcode::Jump as u8, loop_start);
 
         let end_idx = self.bytecode.len() as u16;
         self.patch_address(for_jump_pos, end_idx);

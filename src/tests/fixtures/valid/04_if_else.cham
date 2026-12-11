@@ -1,0 +1,14 @@
+#mode "English"
+let int_var = 11
+let bool_var1 = true
+let bool_var2 = false
+if int_var == 11 and bool_var1 then
+    print "Strict logic stage 1: PASSED"
+else
+    print "Strict logic stage 1: FAILED"
+end
+if bool_var2 or 5 > 10 then
+    print "Strict logic stage 2: FAILED"
+else
+    print "Strict logic stage 2: PASSED"
+end

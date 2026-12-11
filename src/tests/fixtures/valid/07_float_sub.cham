@@ -1,0 +1,5 @@
+#mode "English"
+let k = 5.67
+let j = 8.9
+let result = j - k
+print result

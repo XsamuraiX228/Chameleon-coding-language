@@ -88,7 +88,7 @@ impl OpType {
     pub fn to_opcode_float(&self) -> Opcode {
         match self {
             OpType::Plus => Opcode::FAdd,
-            OpType::Minus => Opcode::FPow,
+            OpType::Minus => Opcode::FSub,
             OpType::Multiply => Opcode::FMul,
             OpType::Divide => Opcode::FDiv,
             OpType::Mod => Opcode::FMod,

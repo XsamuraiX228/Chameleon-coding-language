@@ -1,25 +1,20 @@
-use basic_lexer::io::scanner::{load_code, scan_code};
+use basic_lexer::io::scanner::scan;
 use basic_lexer::run_rvmpipeline;
+use std::fs;
 fn main() -> Result<(), String> {
-    let content_to_load = scan_code("examples")?;
+    let files = scan("examples").map_err(|e| format!("Couldn't read dir 'examples': {e}"))?;
 
-    let path = match content_to_load.first() {
-        Some(p) => p,
-        None => {
-            println!("No files with extension found in folder 'FILES' .bsa");
-            unreachable!()
-        }
-    };
+    if files.is_empty() {
+        return Err("No .cham files found in folder 'examples'".to_string());
+    }
 
-    let code = match load_code(path) {
-        Ok(code) => code,
-        Err(_) => {
-            println!("Error in scaning the text from file");
-            unreachable!()
+    for path in &files {
+        let code = fs::read_to_string(path)
+            .map_err(|e| format!("Couldn't read {}: {e}", path.display()))?;
+        if let Err(t) = run_rvmpipeline(&code) {
+            eprintln!("{t}");
+            std::process::exit(1);
         }
-    };
-    if let Err(t) = run_rvmpipeline(&code) {
-        println!("{}", t)
     }
     Ok(())
 }

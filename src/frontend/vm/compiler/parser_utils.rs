@@ -139,13 +139,13 @@ impl<'a> Bparser<'a> {
         self.variables[var_id as usize].data_type
     }
 
-    pub(super) fn to_u8_with_args(&mut self, opcode: u8, arg: u16) {
+    pub(super) fn emit_u8_with_args(&mut self, opcode: u8, arg: u16) {
         self.bytecode.push(opcode);
         self.bytecode.push((arg & 0xFF) as u8);
         self.bytecode.push(((arg >> 8) & 0xFF) as u8);
     }
 
-    pub(super) fn to_u8(&mut self, opcode: u8) {
+    pub(super) fn emit_u8(&mut self, opcode: u8) {
         self.bytecode.push(opcode);
     }
 }

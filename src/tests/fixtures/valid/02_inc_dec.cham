@@ -1,0 +1,7 @@
+#mode "English"
+let int_var = 10
+let float_var = 45.67
+int_var++
+float_var--
+print int_var
+print float_var

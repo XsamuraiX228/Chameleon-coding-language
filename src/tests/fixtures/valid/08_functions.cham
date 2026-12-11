@@ -1,0 +1,6 @@
+#mode "English"
+fn add(a: int, b: int) -> int {
+    return a + b
+}
+let r = add(2, 3)
+print r

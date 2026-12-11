@@ -173,8 +173,8 @@ impl<'a> Bparser<'a> {
 
         self.next_token();
 
-        self.to_u8(Opcode::CallNative as u8);
-        self.to_u8(final_call_type as u8);
+        self.emit_u8(Opcode::CallNative as u8);
+        self.emit_u8(final_call_type as u8);
         Ok(return_type)
     }
 }

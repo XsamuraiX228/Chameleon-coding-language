@@ -15,7 +15,7 @@ impl<'a> Bparser<'a> {
     ) -> Result<(), ErrorHandler> {
         // Get the variable index to get the type, call LoadVar and StoreVar
         let var_idx = self.find_variable(var_name)?;
-        self.to_u8_with_args(Opcode::LoadVar as u8, var_idx);
+        self.emit_u8_with_args(Opcode::LoadVar as u8, var_idx);
         let var_type = self.get_var_type(var_idx);
 
         // True than we have tokens ++ or --
@@ -23,11 +23,11 @@ impl<'a> Bparser<'a> {
             match var_type {
                 DataType::Int => {
                     let const_idx = self.add_constant(Constants::Int(1));
-                    self.to_u8_with_args(Opcode::LoadConst as u8, const_idx);
+                    self.emit_u8_with_args(Opcode::LoadConst as u8, const_idx);
                 }
                 DataType::Float => {
                     let const_idx = self.add_constant(Constants::Float(1.0));
-                    self.to_u8_with_args(Opcode::LoadConst as u8, const_idx);
+                    self.emit_u8_with_args(Opcode::LoadConst as u8, const_idx);
                 }
                 _ => {
                     return Err(ErrorHandler::new(
@@ -60,8 +60,8 @@ impl<'a> Bparser<'a> {
 
         // We use our int_op and float_op to send the correct opcode
         match var_type {
-            DataType::Int => self.to_u8(int_op as u8),
-            DataType::Float => self.to_u8(float_op as u8),
+            DataType::Int => self.emit_u8(int_op as u8),
+            DataType::Float => self.emit_u8(float_op as u8),
             _ => {
                 return Err(ErrorHandler::new(
                     ErrorKind::Syntax,
@@ -75,7 +75,7 @@ impl<'a> Bparser<'a> {
         }
 
         // Call StoreVar to rewrite the new value
-        self.to_u8_with_args(Opcode::StoreVar as u8, var_idx);
+        self.emit_u8_with_args(Opcode::StoreVar as u8, var_idx);
 
         Ok(())
     }
@@ -84,17 +84,17 @@ impl<'a> Bparser<'a> {
         let mut current_type = match self.next_token() {
             Some(Token::Literal(Literal::Int(num))) => {
                 let int_idx = self.add_constant(Constants::Int(num));
-                self.to_u8_with_args(Opcode::LoadConst as u8, int_idx);
+                self.emit_u8_with_args(Opcode::LoadConst as u8, int_idx);
                 DataType::Int
             }
             Some(Token::Literal(Literal::Float(num))) => {
                 let float_idx = self.add_constant(Constants::Float(num));
-                self.to_u8_with_args(Opcode::LoadConst as u8, float_idx);
+                self.emit_u8_with_args(Opcode::LoadConst as u8, float_idx);
                 DataType::Float
             }
             Some(Token::Literal(Literal::Bool(b))) => {
                 let bool_idx = self.add_constant(Constants::Bool(b));
-                self.to_u8_with_args(Opcode::LoadConst as u8, bool_idx);
+                self.emit_u8_with_args(Opcode::LoadConst as u8, bool_idx);
                 DataType::Bool
             }
             Some(Token::Literal(Literal::Ident(name))) => {
@@ -127,39 +127,38 @@ impl<'a> Bparser<'a> {
                         ));
                     }
                     let return_type = func.return_type;
-                    self.to_u8_with_args(Opcode::Call as u8, func_id as u16);
+                    self.emit_u8_with_args(Opcode::Call as u8, func_id as u16);
                     return Ok(return_type);
                 } else {
                     let var_idx = self.find_variable(name)?;
-                    self.to_u8_with_args(Opcode::LoadVar as u8, var_idx);
-                    let data_type = self.get_var_type(var_idx);
-                    data_type
+                    self.emit_u8_with_args(Opcode::LoadVar as u8, var_idx);
+                    self.get_var_type(var_idx)
                 }
             }
             Some(Token::Literal(Literal::Text(t))) => {
                 let str_idx = self.add_constant(Constants::Text(t.to_string()));
-                self.to_u8_with_args(Opcode::LoadConst as u8, str_idx);
+                self.emit_u8_with_args(Opcode::LoadConst as u8, str_idx);
                 DataType::String
             }
             Some(Token::OpType(OpType::LParen)) => {
                 let inner_type = self.expr_bp(0)?;
-                if let Some(token) = self.next_token() {
-                    if token != Token::OpType(OpType::RParen) {
-                        return Err(ErrorHandler::new(
-                            ErrorKind::Syntax,
-                            "Expected matching ')'",
-                            self.current_line,
-                            self.current_col,
-                            Some(")".to_string()),
-                            self.current_len,
-                        ));
-                    }
+                if let Some(token) = self.next_token()
+                    && token != Token::OpType(OpType::RParen)
+                {
+                    return Err(ErrorHandler::new(
+                        ErrorKind::Syntax,
+                        "Expected matching ')'",
+                        self.current_line,
+                        self.current_col,
+                        Some(")".to_string()),
+                        self.current_len,
+                    ));
                 }
                 inner_type
             }
             Some(Token::KeyWord(KeyWordType::Not)) => {
                 self.expr_bp(0)?;
-                self.to_u8(Opcode::Not as u8);
+                self.emit_u8(Opcode::Not as u8);
                 DataType::Bool
             }
             Some(Token::OpType(op_type)) => match op_type {
@@ -177,8 +176,8 @@ impl<'a> Bparser<'a> {
                     }
                     if op_type == OpType::Minus {
                         match num_type {
-                            DataType::Int => self.to_u8(Opcode::INegate as u8),
-                            DataType::Float => self.to_u8(Opcode::FNegate as u8),
+                            DataType::Int => self.emit_u8(Opcode::INegate as u8),
+                            DataType::Float => self.emit_u8(Opcode::FNegate as u8),
                             _ => {
                                 return Err(ErrorHandler::new(
                                     ErrorKind::Syntax,
@@ -295,11 +294,11 @@ impl<'a> Bparser<'a> {
             };
 
             match op_token {
-                Token::KeyWord(KeyWordType::And) => self.to_u8(Opcode::And as u8),
-                Token::KeyWord(KeyWordType::Or) => self.to_u8(Opcode::Or as u8),
+                Token::KeyWord(KeyWordType::And) => self.emit_u8(Opcode::And as u8),
+                Token::KeyWord(KeyWordType::Or) => self.emit_u8(Opcode::Or as u8),
                 Token::CmpOp(token) => match current_type {
-                    DataType::Int => self.to_u8(token.to_opcode_int() as u8),
-                    DataType::Float => self.to_u8(token.to_opcode_float() as u8),
+                    DataType::Int => self.emit_u8(token.to_opcode_int() as u8),
+                    DataType::Float => self.emit_u8(token.to_opcode_float() as u8),
                     _ => {
                         return Err(ErrorHandler::new(
                             ErrorKind::Syntax,
@@ -312,8 +311,8 @@ impl<'a> Bparser<'a> {
                     }
                 },
                 Token::OpType(op_type) => match current_type {
-                    DataType::Int => self.to_u8(op_type.to_opcode_int() as u8),
-                    DataType::Float => self.to_u8(op_type.to_opcode_float() as u8),
+                    DataType::Int => self.emit_u8(op_type.to_opcode_int() as u8),
+                    DataType::Float => self.emit_u8(op_type.to_opcode_float() as u8),
                     _ => {
                         return Err(ErrorHandler::new(
                             ErrorKind::Syntax,

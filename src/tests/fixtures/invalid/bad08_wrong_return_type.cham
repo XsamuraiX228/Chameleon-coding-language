@@ -1,0 +1,5 @@
+#mode "English"
+fn f(a: int) -> int {
+    return 1.5
+}
+print f(1)

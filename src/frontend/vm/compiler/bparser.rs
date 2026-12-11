@@ -4,7 +4,7 @@ use std::vec::IntoIter;
 
 use crate::diagnostic::error_diangostic::{ErrorHandler, ErrorKind};
 use crate::dialect::SyntaxDict;
-use crate::frontend::lexer_v2::lexer_v2::SpannedToken;
+use crate::frontend::lexer::SpannedToken;
 use crate::frontend::token::{KeyWordType, Literal, OpType, Token};
 use crate::frontend::vm::compiler::opcodes::Opcode::{FAdd, FSub, IAdd, ISub};
 use crate::frontend::vm::compiler::types::DataType;
@@ -201,11 +201,14 @@ impl<'a> Bparser<'a> {
 
     pub fn start_byteparsing(&mut self) -> Result<Vec<u8>, Vec<ErrorHandler>> {
         let mut errors: Vec<ErrorHandler> = Vec::new();
-
+        let before = self.current_col;
         while self.peek_token().is_some() {
             if let Err(err) = self.byteparse_block() {
                 errors.push(err);
                 self.synchronize();
+                if self.current_col == before {
+                    self.next_token();
+                }
             }
         }
 
@@ -213,7 +216,7 @@ impl<'a> Bparser<'a> {
             return Err(errors);
         }
 
-        self.to_u8(Opcode::Stop as u8);
+        self.emit_u8(Opcode::Stop as u8);
         Ok(self.serialized())
     }
 
@@ -224,7 +227,14 @@ impl<'a> Bparser<'a> {
                     self.next_token();
                     break;
                 }
-                Token::EOF => break,
+                Token::KeyWord(
+                    KeyWordType::Let
+                    | KeyWordType::Print
+                    | KeyWordType::If
+                    | KeyWordType::While
+                    | KeyWordType::Func
+                    | KeyWordType::Return,
+                ) => break,
                 _ => {
                     self.next_token();
                 }
@@ -245,7 +255,10 @@ impl<'a> Bparser<'a> {
                 self.parse_user_fc()?;
                 Ok(())
             }
-            Some(Token::KeyWord(KeyWordType::Return)) => self.parse_return().map(|_| ()),
+            Some(Token::KeyWord(KeyWordType::Return)) => {
+                self.parse_return()?;
+                Ok(())
+            }
             Some(Token::Newline) => {
                 self.next_token();
                 Ok(())
@@ -257,25 +270,20 @@ impl<'a> Bparser<'a> {
             Some(Token::Literal(Literal::Ident(name))) => {
                 let var_name = *name;
                 self.next_token();
+                let op = match self.peek_token() {
+                    Some(Token::OpType(OpType::Increment)) => Some((IAdd, FAdd, true)),
+                    Some(Token::OpType(OpType::Decrement)) => Some((ISub, FSub, true)),
+                    Some(Token::OpType(OpType::IncEqual)) => Some((IAdd, FAdd, false)),
+                    Some(Token::OpType(OpType::DecEqual)) => Some((ISub, FSub, false)),
+                    _ => None,
+                };
 
-                match self.peek_token() {
-                    Some(Token::OpType(OpType::Increment)) => {
+                match op {
+                    Some((int_op, float_op, postfix)) => {
                         self.next_token();
-                        self.handle_assignment_op(var_name, IAdd, FAdd, true)?;
+                        self.handle_assignment_op(var_name, int_op, float_op, postfix)?
                     }
-                    Some(Token::OpType(OpType::Decrement)) => {
-                        self.next_token();
-                        self.handle_assignment_op(var_name, ISub, FSub, true)?;
-                    }
-                    Some(Token::OpType(OpType::IncEqual)) => {
-                        self.next_token();
-                        self.handle_assignment_op(var_name, IAdd, FAdd, false)?;
-                    }
-                    Some(Token::OpType(OpType::DecEqual)) => {
-                        self.next_token();
-                        self.handle_assignment_op(var_name, ISub, FSub, false)?;
-                    }
-                    _ => {
+                    None => {
                         let (line, col, len) = self.peek_span();
                         return Err(ErrorHandler::new(
                             ErrorKind::Syntax,
@@ -286,7 +294,7 @@ impl<'a> Bparser<'a> {
                             len,
                         ));
                     }
-                }
+                };
                 Ok(())
             }
             None => Ok(()),

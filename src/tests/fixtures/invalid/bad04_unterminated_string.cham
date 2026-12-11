@@ -1,0 +1,3 @@
+#mode "English"
+let s = "hello
+print s

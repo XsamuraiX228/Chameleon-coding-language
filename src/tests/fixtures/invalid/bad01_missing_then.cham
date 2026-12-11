@@ -1,0 +1,4 @@
+#mode "English"
+if true
+    print 1
+end

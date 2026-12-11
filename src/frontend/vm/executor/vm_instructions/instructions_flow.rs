@@ -36,7 +36,7 @@ impl<'a> VirtualMachine<'a> {
 
                     // Here we check if we can use TCO
                     // We lookahead to check if the pattern 41 00 00 42 is exist
-                    if current_frame.pc <= current_frame.bytecode.len()
+                    if current_frame.pc < current_frame.bytecode.len()
                         && current_frame.bytecode[current_frame.pc] == 0x42
                     {
                         if let Some(func_data) = self.user_functions.get(func_id) {
@@ -84,7 +84,7 @@ impl<'a> VirtualMachine<'a> {
 
                 self.frames.pop();
 
-                if let Some(_) = self.frames.last_mut() {
+                if self.frames.last_mut().is_some() {
                     self.state.push_u64(return_value)?;
                 }
             }

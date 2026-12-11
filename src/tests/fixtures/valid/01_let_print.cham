@@ -1,0 +1,9 @@
+#mode "English"
+let int_var = 10
+let float_var = 45.67
+let bool_var = true
+let text_var = "HELLO WORLD"
+print text_var
+print int_var
+print float_var
+print bool_var

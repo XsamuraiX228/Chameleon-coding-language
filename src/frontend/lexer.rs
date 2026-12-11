@@ -1,7 +1,11 @@
+pub mod lexer_helpers;
+pub mod lexer_utils;
+
 use crate::diagnostic::error_diangostic::{ErrorHandler, ErrorKind};
 use crate::dialect::SyntaxDict;
-use crate::frontend::lexer_v2::lexer_v2_utils::utils::get_dialect;
+use crate::frontend::lexer::lexer_utils::get_dialect;
 use crate::frontend::token::Token;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpannedToken<'a> {
     pub token: Token<'a>,
@@ -27,11 +31,11 @@ impl<'a> SpannedToken<'a> {
 }
 
 pub struct Lexer<'a> {
-    pub(super) raw_code: &'a str,
-    pub(super) config: SyntaxDict,
-    pub(super) current_line: usize,
-    pub(super) current_col: usize,
-    pub(super) chars: std::iter::Peekable<std::str::CharIndices<'a>>,
+    raw_code: &'a str,
+    config: SyntaxDict,
+    current_line: usize,
+    current_col: usize,
+    chars: std::iter::Peekable<std::str::CharIndices<'a>>,
 }
 
 impl<'a> Lexer<'a> {
@@ -69,16 +73,14 @@ impl<'a> Lexer<'a> {
             '+' | '-' | '*' | '^' | '%' => self.math_tokens(),
             '/' => self.comment_tokens(),
             '(' | ')' | '{' | '}' | ';' | ':' | ',' => self.symbol_tokens(),
-            unexpected_char => {
-                return Err(ErrorHandler::new(
-                    ErrorKind::Lexical,
-                    format!("Unexpected character: {}", unexpected_char),
-                    self.current_line,
-                    self.current_col,
-                    None,
-                    1,
-                ));
-            }
+            unexpected_char => Err(ErrorHandler::new(
+                ErrorKind::Lexical,
+                format!("Unexpected character: {}", unexpected_char),
+                self.current_line,
+                self.current_col,
+                None,
+                1,
+            )),
         }
     }
 
@@ -110,7 +112,7 @@ impl<'a> Lexer<'a> {
 
 pub fn debug_tokens(tokens: &[SpannedToken]) {
     println!("\n=== DEBUG: Spanned Tokens ===\n");
-    for (_, spanned) in tokens.iter().enumerate() {
+    for spanned in tokens.iter() {
         println!(
             "Line {:3} | {:?}, Col: {:3}",
             spanned.current_line, spanned.token, spanned.current_col

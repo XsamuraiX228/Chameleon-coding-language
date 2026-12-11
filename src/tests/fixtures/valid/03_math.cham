@@ -1,0 +1,8 @@
+#mode "English"
+let int_var = 11
+let math_res = (int_var * 2) + 100 % 3
+print math_res
+let pi_approx = 314159
+let radius = 5
+let circumference_approx = (2 * pi_approx * radius) / 100000
+print circumference_approx

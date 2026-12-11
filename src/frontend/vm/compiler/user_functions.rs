@@ -8,8 +8,6 @@ use crate::{
 
 use super::types::VarInfo;
 
-#[allow(dead_code)]
-
 pub struct UserFunction<'a> {
     pub name: String,
     pub function_bc: Vec<u8>,
@@ -189,7 +187,7 @@ impl<'a> Bparser<'a> {
             ));
         }
 
-        self.to_u8(Opcode::Return as u8);
+        self.emit_u8(Opcode::Return as u8);
         self.has_return = true;
 
         Ok(true)
